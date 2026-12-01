@@ -8,9 +8,9 @@
 <style>
     /* === Settings page layout (sidebar + content).
 
-       Mirrors Structure Manager's settings page exactly per the canonical
-       visual design system (sidebar nav-pills, section-pane content,
-       JS hash-router). See plugin_visual_design_system.md. === */
+       Mirrors Structure Manager's settings page (sidebar nav-pills,
+       section-pane content, JS hash-router), so every plugin's settings
+       look and work the same way. === */
     .settings-wrapper {
         display: flex;
         gap: 20px;

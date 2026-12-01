@@ -271,10 +271,10 @@ class WatchdogService
                     'label' => 'Price cron overdue (sample)',
                     'alert' => [
                         'title' => 'Price cron overdue (sample)',
-                        'message' => 'SAMPLE: Newest cached price is 540min old. Cron is scheduled every 240min, threshold is 2× = 480min. Run `manager-core:update-prices` manually to test the command. See Diagnostics → Overview for provider + cache state.',
+                        'message' => 'SAMPLE: The scheduled price refresh last stored a price 540min ago. Prices a plugin asked for since do not count. Cron is scheduled every 240min, threshold is 2× = 480min. Run `manager-core:update-prices` manually to test the command. See Diagnostics → Overview for provider + cache state.',
                         'severity' => 'warning',
                         'context' => [
-                            'newest_price_age_min' => 540,
+                            'last_scheduled_refresh_age_min' => 540,
                             'cron_interval_min' => 240,
                             'threshold_min' => 480,
                             'total_cached_rows' => 12847,
@@ -503,6 +503,24 @@ class WatchdogService
     }
 
     /**
+     * The name a context key is shown under on a post. The keys are what the
+     * checks and the log use, so the post gets its words from the lang file;
+     * a key missing there still goes out, as itself, rather than not at all.
+     */
+    protected function fieldLabel(string $key): string
+    {
+        $line = 'manager-core::watchdog.fields.' . $key;
+
+        try {
+            $label = trans($line);
+        } catch (\Throwable $e) {
+            return $key;
+        }
+
+        return is_string($label) && $label !== $line ? $label : $key;
+    }
+
+    /**
      * Discord embed payload. Severity → color. Context fields rendered
      * as embed fields inline. Footer carries the check name + timestamp
      * so the operator can grep the watchdog log for full detail.
@@ -517,7 +535,7 @@ class WatchdogService
         $fields = [];
         foreach ($alert['context'] ?? [] as $k => $v) {
             $fields[] = [
-                'name'   => (string) $k,
+                'name'   => $this->fieldLabel((string) $k),
                 'value'  => '`' . (string) $v . '`',
                 'inline' => true,
             ];
@@ -557,7 +575,7 @@ class WatchdogService
         $fields = [];
         foreach ($alert['context'] ?? [] as $k => $v) {
             $fields[] = [
-                'title' => (string) $k,
+                'title' => $this->fieldLabel((string) $k),
                 'value' => '`' . (string) $v . '`',
                 'short' => true,
             ];

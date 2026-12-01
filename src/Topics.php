@@ -132,6 +132,11 @@ class Topics
             // in one calendar month (twice-monthly or weekly billing), and
             // `period` is that month, so a period key took the second for a
             // repeat. Mining Manager has sent tax_id since 2.0.0.
+            //
+            // A bill can be paid, reopened and paid again, so from Mining
+            // Manager 3.0.1 the paid, overdue, written-off and reopened events
+            // carry their own key, one per change. The templates below only
+            // apply to a publisher that leaves the key out.
             'mining.tax_created' => [
                 'publisher' => 'mining-manager',
                 'required' => ['tax_id', 'character_id', 'period'],
@@ -148,13 +153,19 @@ class Topics
                 'publisher' => 'mining-manager',
                 'required' => ['tax_id', 'character_id', 'period'],
                 'idempotency_template' => 'tax_overdue:{tax_id}',
-                'description' => 'A mining tax bill nothing was paid on passed its due date.',
+                'description' => 'A mining tax bill passed its due date with money still owed. part_paid says whether some of it was paid.',
             ],
             'mining.tax_written_off' => [
                 'publisher' => 'mining-manager',
                 'required' => ['tax_id', 'character_id', 'status'],
                 'idempotency_template' => 'tax_written_off:{tax_id}',
                 'description' => 'A director let a mining tax bill off (status waived or exempted). Nothing is left to pay on it.',
+            ],
+            'mining.tax_reopened' => [
+                'publisher' => 'mining-manager',
+                'required' => ['tax_id', 'character_id', 'status', 'previous_status'],
+                'idempotency_template' => 'tax_reopened:{tax_id}:{reopened_at}',
+                'description' => 'A mining tax bill that was paid or let off is open again: a director set it back, a payment on it was undone, or what it owes went up.',
             ],
             'mining.invoice_sent' => [
                 'publisher' => 'mining-manager',
@@ -286,6 +297,15 @@ class Topics
                 'idempotency_template' => 'alert.destroyed:{structure_id}',
                 'description' => 'Upwell structure was destroyed.',
             ],
+            // Follows destroyed once Structure Manager has looked the kill up
+            // on zKillboard, whether it found it or gave up. SM sends it once
+            // per destroyed structure.
+            'structure.alert.destroyed_confirmed' => [
+                'publisher' => 'structure-manager',
+                'required' => ['structure_id'],
+                'idempotency_template' => 'alert.destroyed_confirmed:{structure_id}',
+                'description' => 'A destroyed structure was checked against zKillboard. enrichment_outcome is enriched, with the killmail, final blow, top damage, attacker count and ISK value, or not_found_in_zkb. original_event_id is the structure.alert.destroyed event it follows.',
+            ],
             'structure.alert.fuel_critical' => [
                 'publisher' => 'structure-manager',
                 'required' => ['structure_id'],
@@ -345,6 +365,65 @@ class Topics
                 'description' => 'A structure-fitting doctrine (or a compliance setting) changed in Structure Manager. Payload carries scope_type/scope_id, optional structure_type_id + security_band, action (created/updated/deleted/settings) and changed_at, which keeps a second change to the same scope from reading as a repeat. Consumers re-pull compliance via the structure-manager:compliance.getForCorporation capability.',
             ],
 
+            // Structure Board timers: scheduled things (fuel running out, a
+            // reinforcement ending, an anchor finishing) rather than an
+            // attack happening now. Every event carries the whole timer, so
+            // a subscriber can build its row from any one of them. SeAT
+            // Broadcast puts them on its calendar; SM's own pre-timer
+            // reminders listen to the three upcoming_* stages.
+            //
+            // The upcoming_* and elapsed events fire once per timer, so the
+            // timer is the key. The rest can fire again for the same timer,
+            // so their key carries the event_id SM gives every event.
+            'structure_manager.timer.created' => [
+                'publisher' => 'structure-manager',
+                'required' => ['timer_id'],
+                'idempotency_template' => 'structure_manager.timer.created:{timer_id}:{event_id}',
+                'description' => 'A timer went up on the Structure Board, from a notification, a fuel reading or an operator. Also sent when a dismissed timer comes back.',
+            ],
+            'structure_manager.timer.updated' => [
+                'publisher' => 'structure-manager',
+                'required' => ['timer_id'],
+                'idempotency_template' => 'structure_manager.timer.updated:{timer_id}:{event_id}',
+                'description' => 'A Structure Board timer changed its severity, type or time. previous_severity, previous_event_type and previous_eve_time say what it was.',
+            ],
+            'structure_manager.timer.dismissed' => [
+                'publisher' => 'structure-manager',
+                'required' => ['timer_id'],
+                'idempotency_template' => 'structure_manager.timer.dismissed:{timer_id}:{event_id}',
+                'description' => 'A Structure Board timer was dismissed, by an operator or by Structure Manager (a refuelled structure clears its fuel timer). It is no longer a live concern.',
+            ],
+            'structure_manager.timer.upcoming_24h' => [
+                'publisher' => 'structure-manager',
+                'required' => ['timer_id'],
+                'idempotency_template' => 'structure_manager.timer.upcoming_24h:{timer_id}',
+                'description' => 'A Structure Board timer is 24 hours or less away. Sent once per timer.',
+            ],
+            'structure_manager.timer.upcoming_6h' => [
+                'publisher' => 'structure-manager',
+                'required' => ['timer_id'],
+                'idempotency_template' => 'structure_manager.timer.upcoming_6h:{timer_id}',
+                'description' => 'A Structure Board timer is 6 hours or less away. Sent once per timer.',
+            ],
+            'structure_manager.timer.upcoming_1h' => [
+                'publisher' => 'structure-manager',
+                'required' => ['timer_id'],
+                'idempotency_template' => 'structure_manager.timer.upcoming_1h:{timer_id}',
+                'description' => 'A Structure Board timer is an hour or less away. Sent once per timer.',
+            ],
+            'structure_manager.timer.elapsed' => [
+                'publisher' => 'structure-manager',
+                'required' => ['timer_id'],
+                'idempotency_template' => 'structure_manager.timer.elapsed:{timer_id}',
+                'description' => 'A Structure Board timer\'s time has passed. Sent once per timer. A timer that marks when a state began never sends it, and leaves through dismissed.',
+            ],
+            'structure_manager.timer.recovered' => [
+                'publisher' => 'structure-manager',
+                'required' => ['timer_id'],
+                'idempotency_template' => 'structure_manager.timer.recovered:{timer_id}:{event_id}',
+                'description' => 'Fuel is back to good on a structure Structure Manager had alerted on. Sent for its fuel timer just before the timer is dismissed. previous_severity says what the alert was.',
+            ],
+
             // -------- Wallet (Corp Wallet Manager) --------
             'wallet.transaction_detected' => [
                 'publisher' => 'corp-wallet-manager',
@@ -397,12 +476,51 @@ class Topics
                 'description' => 'A member trailing-3-month Mining Manager tax compliance fell below the configured floor (default 50%). Recovers above the floor before the next drop publishes.',
             ],
 
-            // -------- Buyback Manager (for future use) --------
-            'buyback.completed' => [
+            // -------- Buyback Manager (contract lifecycle) --------
+            // Buyback Manager keeps the state that makes each of these fire
+            // once per contract; the key template only catches a repeat
+            // inside the idempotency window.
+            'buyback.contract.matched' => [
                 'publisher' => 'buyback-manager',
-                'required' => ['buyback_id'],
-                'idempotency_template' => 'buyback.completed:{buyback_id}',
-                'description' => 'A buyback request was completed.',
+                'required' => ['corporation_id', 'contract_id'],
+                'idempotency_template' => 'buyback.contract.matched:{contract_id}',
+                'description' => 'A contract quoting a valid appraisal key was found and matches its quote.',
+            ],
+            'buyback.contract.flagged' => [
+                'publisher' => 'buyback-manager',
+                'required' => ['corporation_id', 'contract_id'],
+                'idempotency_template' => 'buyback.contract.flagged:{contract_id}',
+                'description' => 'A contract quoting a valid appraisal key was found with review flags: price, stale quote, items, reused key or location.',
+            ],
+            'buyback.contract.unmatched' => [
+                'publisher' => 'buyback-manager',
+                'required' => ['corporation_id', 'contract_id'],
+                'idempotency_template' => 'buyback.contract.unmatched:{contract_id}',
+                'description' => 'A contract quoted an appraisal key that does not resolve for this corporation.',
+            ],
+            'buyback.contract.completed' => [
+                'publisher' => 'buyback-manager',
+                'required' => ['corporation_id', 'contract_id', 'issuer_id'],
+                'idempotency_template' => 'buyback.contract.completed:{contract_id}',
+                'description' => 'A tracked buyback contract was accepted and finished. HR Manager credits the seller from this.',
+            ],
+            'buyback.contract.cancelled' => [
+                'publisher' => 'buyback-manager',
+                'required' => ['corporation_id', 'contract_id'],
+                'idempotency_template' => 'buyback.contract.cancelled:{contract_id}',
+                'description' => 'A tracked buyback contract was cancelled, rejected, failed, deleted or reversed.',
+            ],
+            'buyback.contract.expired' => [
+                'publisher' => 'buyback-manager',
+                'required' => ['corporation_id', 'contract_id'],
+                'idempotency_template' => 'buyback.contract.expired:{contract_id}',
+                'description' => 'A tracked buyback contract passed its expiry date without being accepted.',
+            ],
+            'buyback.contract.nudge' => [
+                'publisher' => 'buyback-manager',
+                'required' => ['corporation_id', 'contract_id'],
+                'idempotency_template' => 'buyback.contract.nudge:{contract_id}',
+                'description' => 'A tracked buyback contract has waited past its corporation\'s reminder window.',
             ],
 
             // -------- HR Manager (player milestone signals) --------
@@ -583,6 +701,30 @@ class Topics
                 'required' => ['plugin_key', 'new_market', 'new_price_type', 'action'],
                 'idempotency_template' => 'pricing.preference_changed:{plugin_key}:{new_market}:{new_price_type}:{new_provider_override}:{action}',
                 'description' => 'An operator changed a consumer plugin\'s pricing preference (market, price_type, and/or per-plugin provider_override) via MC\'s Pricing Preferences UI. Subscribers should flush any local price caches keyed by that plugin. Payload carries both old_* and new_* values for all three tracked fields plus action ("update"/"reset") and admin_overridden.',
+            ],
+
+            // Published once per market per refresh, after the prices are
+            // stored: the scheduled refresh, the first fetch for newly
+            // subscribed types, and a retry that priced something. Not for
+            // a refresh that stored nothing. `plugins` names who the refresh
+            // was for, so a plugin it does not name can ignore the event.
+            'pricing.market_refreshed' => [
+                'publisher' => 'manager-core',
+                'required' => ['market', 'refreshed_at'],
+                'idempotency_template' => 'pricing.market_refreshed:{market}:{refreshed_at}',
+                'description' => 'Manager Core finished fetching prices for a market and they are stored. Plugins that keep their own copy of prices can read them now. Payload: market (key), refreshed_at (ISO 8601), plugins (the plugins the refresh was for; ignore the event when yours is not listed), type_count (types asked for), stored_count (types a price was stored for), trigger (schedule, subscription, retry, manual or request).',
+            ],
+
+            // The same, for prices plugins subscribed to at a market through
+            // a provider they named (pricing.subscribeVariants). Published
+            // once per market and provider per fetch that stored something,
+            // including when the market's own refresh priced variants
+            // through its own provider.
+            'pricing.variants_refreshed' => [
+                'publisher' => 'manager-core',
+                'required' => ['market', 'provider', 'refreshed_at'],
+                'idempotency_template' => 'pricing.variants_refreshed:{market}:{provider}:{refreshed_at}',
+                'description' => 'Manager Core finished fetching the prices plugins asked for at a market through a provider they named, and they are stored. Read them with pricing.getVariantPrices. Payload: market (key), provider, refreshed_at (ISO 8601), plugins (the plugins the fetch was for; ignore the event when yours is not listed), type_count (types asked for), stored_count (types a price was stored for), trigger (schedule, subscription, retry, manual or request).',
             ],
 
             // -------- SeAT Broadcast (Discord Pings) --------
