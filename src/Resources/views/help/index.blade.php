@@ -592,8 +592,12 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     </h4>
                     {!! trans('manager-core::help.recent_changes_body') !!}
                     <details>
-                        <summary>{{ trans('manager-core::help.recent_changes_earlier_summary') }}</summary>
-                        {!! trans('manager-core::help.recent_changes_earlier_body') !!}
+                        <summary>{{ trans('manager-core::help.recent_changes_120_summary') }}</summary>
+                        {!! trans('manager-core::help.recent_changes_120_body') !!}
+                    </details>
+                    <details>
+                        <summary>{{ trans('manager-core::help.recent_changes_110_summary') }}</summary>
+                        {!! trans('manager-core::help.recent_changes_110_body') !!}
                     </details>
                 </div>
 
@@ -707,7 +711,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                      absent and see what the rest of the suite loses. Pure
                      vanilla JS + SVG, self-contained, enhancement-only. --}}
                 <div class="help-card">
-                    <h3><i class="fas fa-project-diagram"></i> Interactive map &mdash; what would I lose without &hellip;? {!! $newBadge !!}</h3>
+                    <h3><i class="fas fa-project-diagram"></i> Interactive map &mdash; what would I lose without &hellip;?</h3>
                     @include('manager-core::partials._ecosystem_map')
                 </div>
 
@@ -730,7 +734,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                         'corp-wallet-manager' => [
                             'url' => 'https://github.com/MattFalahe/Corp-Wallet-Manager',
                             'text' => 'Corporation wallet analytics and predictions.',
-                            'here' => 'Shares member contribution, ratting and tax figures with the other plugins through the Plugin Bridge, and publishes wallet and member events.',
+                            'here' => 'Shares member contribution, ratting and tax figures with the other plugins through the Plugin Bridge, and publishes wallet and member events. Its next release reads Ratting Manager\'s figures for its member and director pages.',
                         ],
                         'seat-discord-pings' => [
                             'url' => 'https://github.com/MattFalahe/SeAT-Discord-Pings',
@@ -745,12 +749,18 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                         'hr-manager' => [
                             'url' => 'https://github.com/MattFalahe/HR-Manager',
                             'text' => 'Recruitment funnel and member assessment.',
-                            'here' => 'The biggest user: mining, wallet, blueprint, structure and broadcast events, and Corp Wallet, Blueprint and Structure Manager figures through the Plugin Bridge, all go into its picture of each member.',
+                            'here' => 'The biggest user: mining, wallet, blueprint, structure and broadcast events, and Corp Wallet, Blueprint and Structure Manager figures through the Plugin Bridge, all go into its picture of each member. Its next release adds Ratting Manager\'s events and figures.',
                         ],
                         'buyback-manager' => [
                             'url' => 'https://github.com/MattFalahe/Buyback-Manager',
                             'text' => 'Corporation buyback programme: appraise, contract, track.',
                             'here' => 'Prices its appraisals through Manager Core and publishes its buyback events.',
+                        ],
+                        'ratting-manager' => [
+                            'url' => 'https://github.com/MattFalahe/Ratting-Manager',
+                            'text' => 'Who rats, where, when, how much they earn and what they kill, for each member and for the whole corporation, with Discord alerts and reports.',
+                            'here' => 'From 1.0.1, what each character, player and corporation ratted through the Plugin Bridge, and an event when a regular ratter goes quiet or a ratter leaves a tracked corporation. 1.0.0 works on its own.',
+                            'new' => true,
                         ],
                         'market-manager' => [
                             'url' => null,
@@ -777,6 +787,12 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                                     @if(!empty($about['unreleased']))
                                         <span class="badge badge-info">In preparation</span>
                                     @endif
+                                    @if(!empty($about['soon']))
+                                        <span class="badge badge-danger">Coming soon</span>
+                                    @endif
+                                    @if(!empty($about['new']))
+                                        {!! $newBadge !!}
+                                    @endif
                                     <span class="badge {{ $installed ? 'badge-success' : 'badge-secondary' }}">{{ $installed ? 'Installed' : 'Not installed' }}</span>
                                 </span>
                             </div>
@@ -789,7 +805,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                             @endif
                         </div>
                     @endforeach
-                    <p class="eco-group-line">Ratting Manager and Industry Manager don't use Manager Core yet.</p>
+                    <p class="eco-group-line">Industry Manager doesn't use Manager Core yet.</p>
                 </div>
 
                 <div class="help-card">
@@ -872,14 +888,14 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     <h5 style="margin-top:18px;">{{ trans('manager-core::help.custom_markets_adding_title') }}</h5>
                     {!! trans('manager-core::help.custom_markets_adding_steps') !!}
 
-                    <h5 style="margin-top:18px;">{{ trans('manager-core::help.custom_markets_health_title') }} {!! $newBadge !!}</h5>
+                    <h5 style="margin-top:18px;">{{ trans('manager-core::help.custom_markets_health_title') }}</h5>
                     {!! trans('manager-core::help.custom_markets_health_table') !!}
                     {!! trans('manager-core::help.custom_markets_pagination_note') !!}
 
                     <h5 style="margin-top:18px;">{{ trans('manager-core::help.pricing_fallback_title') }}</h5>
                     {!! trans('manager-core::help.pricing_fallback_body') !!}
 
-                    <h5 style="margin-top:18px;">{{ trans('manager-core::help.pricing_variants_title') }} {!! $newBadge !!}</h5>
+                    <h5 style="margin-top:18px;">{{ trans('manager-core::help.pricing_variants_title') }}</h5>
                     {!! trans('manager-core::help.pricing_variants_body') !!}
 
                     <h5 style="margin-top:18px;">{{ trans('manager-core::help.custom_markets_consume_title') }}</h5>
@@ -887,7 +903,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     {!! trans('manager-core::help.custom_markets_consume_steps') !!}
                     {!! trans('manager-core::help.custom_markets_consume_edge_cases') !!}
 
-                    <h5 style="margin-top:18px;">{{ trans('manager-core::help.pricing_provider_override_title') }} {!! $newBadge !!}</h5>
+                    <h5 style="margin-top:18px;">{{ trans('manager-core::help.pricing_provider_override_title') }}</h5>
                     {!! trans('manager-core::help.pricing_provider_override_html') !!}
                 </div>
             </div>
@@ -945,6 +961,11 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
 
                     <h4>{{ trans('manager-core::help.compatible_plugins_title') }}</h4>
                     <p>{!! trans('manager-core::help.compatible_plugins_desc') !!}</p>
+
+                    <h4>{{ trans('manager-core::help.handshake_title') }} {!! $newBadge !!}</h4>
+                    <p>{!! trans('manager-core::help.handshake_intro') !!}</p>
+                    <pre><code>{{ trans('manager-core::help.handshake_code') }}</code></pre>
+                    <p>{!! trans('manager-core::help.handshake_details') !!}</p>
                 </div>
             </div>
 
@@ -979,7 +1000,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
 
                     <h4>{{ trans('manager-core::help.formatting_js_title') }}</h4>
                     <p>{{ trans('manager-core::help.formatting_js_desc') }}</p>
-                    <pre><code>{!! trans('manager-core::help.formatting_js_code') !!}</code></pre>
+                    <pre><code>{{ trans('manager-core::help.formatting_js_code') }}</code></pre>
                 </div>
             </div>
 
@@ -1162,7 +1183,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     @endcan
 
                     <h4>{{ trans('manager-core::help.watchdog_checks_title') }}</h4>
-                    {!! trans('manager-core::help.watchdog_checks_body') !!}
+                    {!! trans('manager-core::help.watchdog_checks_body', ['new' => $newBadge]) !!}
 
                     <h4>{{ trans('manager-core::help.watchdog_dedup_title') }}</h4>
                     <p>{!! trans('manager-core::help.watchdog_dedup_body') !!}</p>

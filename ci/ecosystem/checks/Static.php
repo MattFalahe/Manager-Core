@@ -107,6 +107,20 @@ final class ManifestCheck
         if ($relation === 'optional' && in_array('mattfalahe/manager-core', $requires, true)) {
             $r->error('manifest', 'composer.json', null, 'composer.json requires mattfalahe/manager-core, but Manager Core is optional for this plugin. Detect it with class_exists() instead.');
         }
+
+        // Manager Core reads each installed plugin's manifest at run time to
+        // learn which Manager Core it needs, so the file has to be in the package.
+        if (is_file($p->path('.gitattributes'))) {
+            foreach (preg_split('/\R/', $p->read('.gitattributes')) as $i => $line) {
+                $parts = preg_split('/\s+/', trim($line));
+                if ($parts[0] === '' || $parts[0][0] === '#') {
+                    continue;
+                }
+                if (fnmatch(ltrim($parts[0], '/'), 'ecosystem.json') && in_array('export-ignore', array_slice($parts, 1), true)) {
+                    $r->error('manifest', '.gitattributes', $i + 1, "'" . trim($line) . "' leaves ecosystem.json out of the package. Manager Core reads the installed manifest, so it has to ship.");
+                }
+            }
+        }
     }
 }
 
@@ -204,13 +218,15 @@ final class FrozenMigrationCheck
 
             return;
         }
-        $refs = [$p->lastTag => "shipped in {$p->lastTag}"];
+        // Pairs, not ref => why: PHP turns an all-digit key such as the
+        // short commit 4105858 into an int, which filesAtTag() refuses.
+        $refs = [[$p->lastTag, "shipped in {$p->lastTag}"]];
         if ($p->since) {
-            $refs[$p->since] = "already pushed to the work branch";
+            $refs[] = [$p->since, "already pushed to the work branch"];
         }
         $covered = [];
         $reported = [];
-        foreach ($refs as $ref => $why) {
+        foreach ($refs as [$ref, $why]) {
             $files = $p->filesAtTag($ref);
             $covered[] = count($files) . " $why";
             if (!$files) {

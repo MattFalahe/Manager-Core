@@ -274,6 +274,56 @@ class SourceTest extends TestCase
         $this->assertSame($optional, array_slice(array_keys($plugins), -count($optional)));
     }
 
+    /**
+     * A plugin on the roster shows on the Plugin Bridge by itself, but Help's
+     * plugin list and its ecosystem map are written by hand, so one added to
+     * the roster alone is missing from both.
+     */
+    public function test_every_suite_plugin_is_in_help_and_on_its_map(): void
+    {
+        $help = file_get_contents(self::SRC . 'Resources/views/help/index.blade.php');
+        $map = file_get_contents(self::SRC . 'Resources/views/partials/_ecosystem_map.blade.php');
+
+        foreach (config('manager-core.bridge.compatible_plugins') as $key => $plugin) {
+            $this->assertMatchesRegularExpression("/'" . preg_quote($key, '/') . "' => \\[\\s*'url' =>/", $help, "Help's plugin list: $key");
+            $this->assertStringContainsString("'name' => '{$plugin['name']}'", $map, "Help map: $key");
+        }
+    }
+
+    /**
+     * A plugin listed only where it is installed is private: no install
+     * without it should learn of it. The map's markup and script carry it only
+     * from the PHP that checks it is installed, Help's plugin list comes from
+     * the filtered roster, and no document names it.
+     */
+    public function test_a_plugin_listed_only_where_installed_is_named_nowhere_else(): void
+    {
+        $map = file_get_contents(self::SRC . 'Resources/views/partials/_ecosystem_map.blade.php');
+        $page = substr($map, strpos($map, '@endphp'));
+        $help = file_get_contents(self::SRC . 'Resources/views/help/index.blade.php');
+        $documents = [
+            'README.md' => file_get_contents(self::ROOT . 'README.md'),
+            'CHANGELOG.MD' => file_get_contents(self::ROOT . 'CHANGELOG.MD'),
+        ];
+        foreach (self::files('.php', 'Resources/lang') as $path) {
+            $documents[basename($path)] = file_get_contents($path);
+        }
+
+        $this->assertStringContainsString('$familyPlugins = \ManagerCore\Services\PluginBridge::suitePlugins();', $help);
+
+        $private = array_filter(config('manager-core.bridge.compatible_plugins'), fn ($plugin) => !empty($plugin['only_when_installed']));
+        $this->assertNotEmpty($private);
+        foreach ($private as $key => $plugin) {
+            $this->assertSame(1, preg_match("/\\['id' => '([a-z]+)', 'name' => '" . preg_quote($plugin['name'], '/') . "'/", $map, $node), "map node: $key");
+            $this->assertStringNotContainsString("'{$node[1]}'", $page, "map script names $key");
+            $this->assertStringNotContainsString($plugin['name'], $page, "map markup names $key");
+            foreach ($documents as $file => $text) {
+                $this->assertStringNotContainsStringIgnoringCase($plugin['name'], $text, "$file names $key");
+                $this->assertStringNotContainsString($key, $text, "$file names $key");
+            }
+        }
+    }
+
     /** A route to a method that isn't there is a 500 on every visit. */
     public function test_every_route_names_a_public_method_of_its_controller(): void
     {

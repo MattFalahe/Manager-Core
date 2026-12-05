@@ -46,7 +46,7 @@ class SuitePluginsTest extends TestCase
     {
         $everyOther = array_values(array_diff(array_keys(config('manager-core.bridge.compatible_plugins')), ['market-manager']));
 
-        $this->assertCount(7, $everyOther);
+        $this->assertCount(8, $everyOther);
         $this->assertSame($everyOther, self::listed([]));
     }
 }

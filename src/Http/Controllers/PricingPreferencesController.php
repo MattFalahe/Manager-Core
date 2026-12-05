@@ -3,12 +3,14 @@
 namespace ManagerCore\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Seat\Web\Http\Controllers\Controller;
 use ManagerCore\Models\Market;
 use ManagerCore\Models\PluginRegistry;
 use ManagerCore\Models\PricingPreference;
+use ManagerCore\Models\VariantSubscription;
 use ManagerCore\Services\PricingService;
 
 /**
@@ -73,6 +75,8 @@ class PricingPreferencesController extends Controller
             $overrides = [];
         }
 
+        $pluginReads = $this->pluginReads($markets, $overrides);
+
         // Resolve display names from MC's compatible_plugins config — the
         // single source of truth for "this slug means this human name"
         // across the suite. The PluginRegistry table also exists but its
@@ -113,7 +117,49 @@ class PricingPreferencesController extends Controller
             'registryByKey' => $registryByKey,
             'placeReasons'  => $placeReasons,
             'overrides'     => $overrides,
+            'pluginReads'   => $pluginReads,
         ]);
+    }
+
+    /**
+     * What each plugin keeps through a provider it named itself, by market
+     * and provider. The override column shows only an admin's choice, so a
+     * plugin that picks its own provider (Buyback Manager, per corporation)
+     * would otherwise look as if it read the market's own prices. An admin's
+     * override is kept the same way and already has its own line.
+     *
+     * @return array<string, array<int, array{market_name: string, provider_label: string, items: int}>>
+     */
+    protected function pluginReads(array $markets, array $overrides): array
+    {
+        $reads = [];
+
+        try {
+            $rows = VariantSubscription::query()
+                ->select('plugin_name', 'market', 'provider', DB::raw('COUNT(*) AS items'))
+                ->groupBy('plugin_name', 'market', 'provider')
+                ->orderBy('market')
+                ->orderBy('provider')
+                ->get();
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        foreach ($rows as $row) {
+            $override = $overrides[$row->plugin_name] ?? null;
+            if ($override !== null && ($override['reads'] ?? null) === 'kept'
+                && $override['market'] === $row->market && $override['provider'] === $row->provider) {
+                continue;
+            }
+
+            $reads[(string) $row->plugin_name][] = [
+                'market_name' => (string) ($markets[$row->market]['name'] ?? $row->market),
+                'provider_label' => PricingService::PROVIDER_LABELS[$row->provider] ?? ucfirst((string) $row->provider),
+                'items' => (int) $row->items,
+            ];
+        }
+
+        return $reads;
     }
 
     /**

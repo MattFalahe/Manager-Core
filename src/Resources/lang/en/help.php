@@ -22,7 +22,7 @@ return [
 
     // Marks what the latest release adds. Each release moves it to its own
     // features, so the version changes here only.
-    'new_badge' => 'NEW in v1.2.0',
+    'new_badge' => 'NEW in v1.2.1',
 
     // Plugin Information
     'plugin_info_title' => 'Plugin Information',
@@ -240,12 +240,12 @@ return [
     <p><strong>Credentials are still global.</strong> One Janice API key per install, configurable in Settings. Override just decides WHICH plugin uses it.</p>',
 
     // Appraisal System
-    'appraisal_title' => 'Item Appraisal System',
-    'appraisal_intro' => 'The appraisal system allows you to quickly value EVE items using real-time market data.',
+    'appraisal_title' => 'Test Appraisal',
+    'appraisal_intro' => 'A page for checking Manager Core\'s prices by hand: paste items and see what a market and provider give for them. Plugins price through Manager Core on their own, and nothing done here changes what they read.',
 
     'how_to_appraise_title' => 'How to Create an Appraisal',
     'how_to_appraise_steps' => '<ol>
-        <li>Navigate to the Appraisal page from the sidebar</li>
+        <li>Open Test Appraisal from the sidebar</li>
         <li>Paste your items (supports EVE item copy formats)</li>
         <li>Select your preferred market (Jita, Amarr, etc.)</li>
         <li>Adjust the price percentage if needed (default: 100%)</li>
@@ -291,6 +291,19 @@ return [
     'status_yellow' => 'Installed (yellow) — installed but has not yet integrated with any Manager Core service',
     'status_grey' => 'Inactive (gray) — plugin service-provider class not loadable (not installed via composer, or installation incomplete)',
 
+    'handshake_title' => 'Handshake: a plugin telling Manager Core it is running',
+    'handshake_intro' => 'A plugin can announce itself to Manager Core with one line in its service provider\'s <code>boot()</code>. Manager Core then knows which version is running, which Manager Core it needs and what it registered, in pages, scheduled commands and the queue worker, and the Watchdog tells you when a plugin that announced itself stops doing so (<code>plugin_quiet</code>). Guard on the <code>Ecosystem</code> class itself, so the line does nothing beside a Manager Core from before the handshake:',
+    'handshake_code' => 'if (class_exists(\\ManagerCore\\Ecosystem::class)) {
+    \\ManagerCore\\Ecosystem::announce(\'structure-manager\');
+}
+
+// Optional, only for what Manager Core cannot work out itself:
+\\ManagerCore\\Ecosystem::announce(\'structure-manager\', [
+    \'version\'       => \'2.1.0\', // Composer can\'t name it, as on a path install
+    \'requires_core\' => \'1.3.0\', // the minimum depends on what is switched on
+]);',
+    'handshake_details' => 'Call it every time the plugin boots, not only on some pages, or the plugin reads as gone quiet overnight. Manager Core works out the rest: the installed version from Composer, the oldest Manager Core the plugin needs from the <code>ecosystem.json</code> it ships, and the capabilities it registered, read once every plugin has booted, so where the line sits in <code>boot()</code> makes no difference. The line is also what puts a plugin under <code>bridge_link_broken</code>: a release from before the handshake is never reported by either check. Two things work without it: <code>plugin_needs_newer_core</code> reads the <code>ecosystem.json</code> of any plugin that ships one, and Manager Core records what the queue worker has loaded, from inside the worker, for every plugin. Diagnostics shows all of it on the Plugin Connections tab, under Ecosystem.',
+
     'compatible_plugins_title' => 'Compatible Plugins',
     'compatible_plugins_desc' => 'A plugin from outside the suite that registers itself with the Plugin Bridge (<code>registerSelf()</code>) gets a Compatible Plugins table of its own on the Plugin Bridge page, under the Plugin Registry: its state, version, integrations, last activity and when it was last seen, with the same expandable details. Diagnostics lists it under Compatible plugins on the Plugin Connections tab, and Test All Plugins covers it. The live ecosystem map and the Plugin Registry list the suite only. The Ecosystem simulation draws up to three of them in its Compatible band, with what each would lose without Manager Core.',
 
@@ -298,7 +311,7 @@ return [
     'connected_plugins_desc' => 'The following plugins can integrate with Manager Core:',
     'plugin_mining' => 'Mining Manager: mining ledger, tax bills, theft detection, moon extractions, jackpot detection. Publishes the bill lifecycle (mining.tax_created / tax_paid / tax_overdue / tax_written_off / tax_reopened / invoice_sent), theft incidents opened and closed (mining.theft_detected / theft_resolved), jackpot_detected, mining events and reports, plus the moon-extraction lifecycle (mining.extraction_ready / unstable / expired); consumes structure.alert.* events; uses MC pricing.',
     'plugin_structure' => 'Structure Manager: Upwell + POS fuel tracking, alert ladder (shield/armor/hull/destroyed), timer board, killmail enrichment, and structure doctrine compliance. Publishes cross-plugin events via the EventBus (structure.alert.* plus structure.doctrine.changed, and its Structure Board timers as structure_manager.timer.*), registers an ESI notification handler, and exposes a compliance.getForCorporation Plugin Bridge capability that HR Manager renders on its Corp Health page.',
-    'plugin_corp_wallet' => 'Corp Wallet Manager: corp wallet tracking, per-member contribution ledger, ratting tax, milestone ladder. Publishes wallet.* (transaction_detected / balance_low / unusual_recipient_detected) and a member.* family (contribution.stalled / milestone / drop_detected, tax.compliance_dropped), and exposes read-only Plugin Bridge capabilities (ratting.* / contribution.* / wallet.*), including a corp financial summary via wallet.getCorpSummary (balance / income / expense / net + trend). HR Manager is the main consumer.',
+    'plugin_corp_wallet' => 'Corp Wallet Manager: corp wallet tracking, per-member contribution ledger, ratting tax, milestone ladder. Publishes wallet.* (transaction_detected / balance_low / unusual_recipient_detected) and a member.* family (contribution.stalled / milestone / drop_detected, tax.compliance_dropped), and exposes read-only Plugin Bridge capabilities (ratting.* / contribution.* / wallet.*), including a corp financial summary via wallet.getCorpSummary (balance / income / expense / net + trend). Its next release reads Ratting Manager\'s figures for its member and director pages. HR Manager is the main consumer.',
     'plugin_buyback' => 'Buyback Manager: corporation buyback programmes with appraisal keys and contract tracking. A seller appraises on the public page and puts the key in the contract; the contract sync matches it and raises review flags. Prices its appraisals through Manager Core when installed (with a Fuzzwork / Janice fallback chain), publishes the contract lifecycle (buyback.contract.matched / flagged / unmatched / completed / cancelled / expired / nudge) on the EventBus, and owns its Discord webhook delivery.',
     'plugin_blueprint' => 'Blueprint Manager: corp blueprint library, member copy-request workflow, material cost analysis. Publishes blueprint.request.* (created / approved / rejected / fulfilled) and exposes blueprint.getCharacterStats / blueprint.getCorpSummary capabilities, which HR Manager reads for its blueprint-engagement signal.',
     'plugin_hr' => 'HR Manager: recruitment funnel and personnel assessment, the main consumer across the suite. Subscribes to mining.*, Corp Wallet Manager member / wallet events, blueprint.request.*, structure.alert.* and SeAT Broadcast FC events, reads Corp Wallet, Blueprint and Structure Manager capabilities through the Plugin Bridge (including structure doctrine compliance), and publishes its own hr.application.* / hr.player.* events.',
@@ -719,12 +732,19 @@ $eventBus->subscribe(\'hr-manager\', \'buyback.contract.completed\', \'onBuyback
         <tr><td style="padding: 8px;"><code>eventbus_failures</code></td><td style="padding: 8px;">≥10 EventBus deliveries failed in the last 60 minutes (subscriber capabilities throwing, plugins missing handlers, malformed payloads).</td></tr>
         <tr><td style="padding: 8px;"><code>price_cron_overdue</code></td><td style="padding: 8px;">The scheduled price refresh has not stored a price for more than 2× its interval. Prices a plugin asks for between the scheduled runs do not count. Indicates SeAT scheduler is dead, the update-prices command is throwing, or all providers are unreachable.</td></tr>
         <tr><td style="padding: 8px;"><code>esi_fast_poll_failing</code></td><td style="padding: 8px;">≥80% of enabled ESI key holders have a non-success <code>last_poll_status</code>. CCP outage, every director\'s token expired simultaneously, or pool fully exhausted. Skipped when pool has &lt;3 enabled keys (single-key issues are operator-level).</td></tr>
+        <tr><td style="padding: 8px;"><code>esi_fast_poll_quiet</code> :new</td><td style="padding: 8px;">The fast-poll has not reported in for 15 minutes (critical after an hour). The poll records a snapshot every run, so silence means SeAT\'s scheduler, the queue worker or the job itself has stopped, and plugins reading notifications through Manager Core are down to SeAT\'s own slower refresh. Stays quiet on an install where the poll has never run.</td></tr>
+        <tr><td style="padding: 8px;"><code>esi_key_pool_unusable</code> :new</td><td style="padding: 8px;">The key pool has nothing it can poll, in the cases <code>esi_fast_poll_failing</code> leaves alone: no eligible key (empty, all turned off, or all suspended) while a plugin has handlers registered, a pool of one or two keys with every key failing, or every key added over an hour ago and never polled.</td></tr>
         <tr><td style="padding: 8px;"><code>provider_unavailable</code></td><td style="padding: 8px;">Any price provider used by an enabled market, set as a plugin\'s provider override, or named by a plugin for its prices at a market, reports <code>isAvailable=false</code>, or Janice turned its last request away (wrong or blocked key, or too many requests) or failed every request of it, or an enabled market\'s own provider failed its last refresh outright (the alert names the market, what failed and what stood in). Typically missing or refused credentials (Janice API key, SeAT prices-core sub-provider), a provider that is down, or a structure no Key Pool director can read. Saving a new Janice key clears the refusal, and the next fetch shows whether Janice takes the new one. A failing Janice is reported once when it starts and once, in green, when it answers again; the rest of this check repeats every hour while it lasts.</td></tr>
+        <tr><td style="padding: 8px;"><code>price_fallback_persisting</code> :new</td><td style="padding: 8px;">An enabled market\'s own provider has stored no price for 8 hours while another provider keeps answering for it. The fallback is meant to cover a bad hour; past that, plugins reading the market are served someone else\'s prices and nothing else says so.</td></tr>
+        <tr><td style="padding: 8px;"><code>pricing_preference_unserved</code> :new</td><td style="padding: 8px;">A plugin\'s pricing preference points at a market that is turned off or no longer exists, or carries a provider override that cannot price that market. Every read still succeeds, so the plugin quietly shows prices from somewhere other than where you meant. Fix it under Pricing Preferences or on the Markets page.</td></tr>
         <tr><td style="padding: 8px;"><code>plugin_updates_available</code></td><td style="padding: 8px;">Any plugin in the suite has a new tagged release on Packagist that this install hasn\'t picked up yet. Batched alert lists every outdated plugin in one message; clickable title deep-links to MC → Plugin Bridge. <strong>7-day per-(plugin, version) cooldown</strong>, not the standard 1h — same release won\'t spam, but a NEW version cuts the cooldown immediately so you hear about it the next tick.</td></tr>
+        <tr><td style="padding: 8px;"><code>plugin_needs_newer_core</code> :new</td><td style="padding: 8px;">An installed plugin\'s <code>ecosystem.json</code> says it needs a newer Manager Core than the one installed. A release that ships no <code>ecosystem.json</code> is never reported. No plugin requires Manager Core in Composer, so nothing else catches this; it matters most on a manual install where one plugin is updated and the rest stay pinned. Once a day per plugin and version pair, and at once when either side changes. On a Manager Core installed from a branch the alert says so, since the code may already be ahead of its version number.</td></tr>
+        <tr><td style="padding: 8px;"><code>plugin_quiet</code> :new</td><td style="padding: 8px;">A plugin that announces itself (see the Handshake under Plugin Bridge) has not done so for 2 hours while the same version is still installed, so its boot is failing before it reaches Manager Core. Repeats hourly while it lasts. Said once, in blue, when such a plugin is no longer installed. A plugin that never announces itself is never reported, and nor is one replaced by a build from before the handshake.</td></tr>
+        <tr><td style="padding: 8px;"><code>bridge_link_broken</code> :new</td><td style="padding: 8px;">A link between installed plugins is broken: a plugin did not register a capability its manifest says it provides, a plugin calls a capability that the installed plugin it names (or Manager Core) does not have, or the queue worker lacks capabilities the rest of SeAT has, usually because it still runs code from before an update. Only a plugin that announces itself is checked, as the one at fault or as the caller; a release from before the handshake is left alone. A call to a plugin that is not installed is optional and never reported. Once a day per broken link, and at once for a new one.</td></tr>
     </table>',
 
     'watchdog_dedup_title' => 'Deduplication',
-    'watchdog_dedup_body' => 'Each fired alert sets a Redis key with a 1-hour TTL. The same check cannot re-fire within that window even if the condition persists. This prevents the operator getting 12 identical "EventBus failing" pings/hour while they\'re diagnosing. Two exceptions: <code>plugin_updates_available</code> waits 7 days per plugin version, and a refused or failing Janice key, which stays that way until someone changes it, is reported once when it starts failing and once when it answers again.',
+    'watchdog_dedup_body' => 'Each fired alert sets a Redis key with a 1-hour TTL. The same check cannot re-fire within that window even if the condition persists. This prevents the operator getting 12 identical "EventBus failing" pings/hour while they\'re diagnosing. The exceptions keep their own key per item, so a new problem is reported at once while an old one waits: <code>plugin_updates_available</code> waits 7 days per plugin version; <code>plugin_needs_newer_core</code> and <code>bridge_link_broken</code> remind once a day per plugin and version pair or per broken link; <code>plugin_quiet</code> repeats hourly per plugin and says a removed plugin once; and a refused or failing Janice key, which stays that way until someone changes it, is reported once when it starts failing and once when it answers again.',
 
     'watchdog_exclusion_title' => 'Exclusion windows',
     'watchdog_exclusion_body' => 'EVE Online has a daily downtime at <code>11:00-11:05</code> UTC where ESI returns errors across the board. Without exclusion, the watchdog would fire <code>esi_fast_poll_failing</code> every single day at 11:00. The default <code>11:00-11:10</code> window adds a 5-minute buffer for ESI to come back up. Add comma-separated additional windows for your own maintenance: <code>11:00-11:10, 23:55-00:05</code>.',
@@ -759,10 +779,24 @@ $eventBus->subscribe(\'hr-manager\', \'buyback.contract.completed\', \'onBuyback
     // Recent changes: what the latest release changed that an operator can
     // see without reading the changelog. Cleared when the next What's New is
     // written.
-    'recent_changes_title' => 'In this update (1.2.0)',
-    'recent_changes_name' => 'The Ecosystem Era: Unlimited Price Provider Core',
+    'recent_changes_title' => 'In this update (1.2.1)',
+    'recent_changes_name' => 'The Ecosystem Era: Wiring Check',
     'recent_changes_body' => '<p>The changes in this release you will notice without going looking. <a href="https://github.com/MattFalahe/Manager-Core/blob/main/CHANGELOG.MD" target="_blank" rel="noopener">The changelog</a> has the complete record.</p>
+    <h5>Plugins and Watchdog</h5>
+    <ul>
+        <li><strong>Diagnostics shows how the plugins are wired.</strong> <strong>Diagnostics &rarr; Plugin Connections</strong> has an Ecosystem section: each installed plugin\'s version, the Manager Core it needs, when pages, scheduled commands and the queue worker last heard from it, what the queue worker has loaded, and every broken link between plugins. A plugin starts checking in with its first release that announces itself to Manager Core.</li>
+        <li><strong>Seven more Watchdog checks.</strong> Three watch the plugins: one that needs a newer Manager Core, one that has stopped checking in, and a broken link between two. Four watch prices and ESI: a fallback provider still standing in after 8 hours, a pricing preference that can\'t be served, a fast poll that has gone quiet, and a key pool with nothing it can poll. Each has its own toggle under <strong>Settings</strong> and its own sample on Diagnostics. An alert that is information rather than a fault now shows in blue.</li>
+        <li><strong>Ratting Manager is listed</strong> on the Plugin Bridge, both ecosystem maps, Diagnostics and Plugins &amp; Ecosystem. Its 1.0.0 works on its own, so it reads as Standalone and says why.</li>
+    </ul>
     <h5>Prices</h5>
+    <ul>
+        <li><strong>Type Subscriptions lists every price a plugin keeps.</strong> A plugin that reads a market through a provider it names, as Buyback Manager does for each corporation, is listed once for each provider, with when each item\'s price was last fetched. Pricing Preferences says which market and provider a plugin keeps its own prices through.</li>
+        <li><strong>Appraisal is now Test Appraisal</strong>, in the sidebar and on the page. It is for checking prices by hand and changes nothing a plugin reads.</li>
+    </ul>',
+
+    // Earlier releases of v1, newest first, each folded on its own.
+    'recent_changes_120_summary' => 'Earlier in v1: 1.2.0, The Ecosystem Era: Unlimited Price Provider Core',
+    'recent_changes_120_body' => '<h5>Prices</h5>
     <ul>
         <li><strong>Any plugin, any provider, any market.</strong> A plugin can ask for an item\'s price at a market through a provider it names, kept apart from the market\'s own price, so the same item at the same market can be priced by two providers side by side. Plugins start using it in their own releases. <strong>Diagnostics &rarr; Subscriptions &rarr; Check Health</strong> lists what they ask for, and Help &rarr; Pricing says how it works.</li>
         <li><strong>A provider override on Pricing Preferences reads kept prices.</strong> It asked the provider on every read. Its prices are now kept for the plugin and refreshed every 4 hours, and Pricing Preferences won\'t save a provider that can\'t price the market. An override saved before the update that can\'t reads the market\'s own prices, and its row and Diagnostics say so.</li>
@@ -783,8 +817,8 @@ $eventBus->subscribe(\'hr-manager\', \'buyback.contract.completed\', \'onBuyback
         <li><strong>The menu works after a search.</strong> Clearing a search left every section but the open one blank until the page was reloaded.</li>
         <li><strong>Buyback Manager is released</strong>, and Plugins &amp; Ecosystem lists it like the other released plugins.</li>
     </ul>',
-    'recent_changes_earlier_summary' => 'Earlier in v1: 1.1.0, The Ecosystem Era: Market Expansion',
-    'recent_changes_earlier_body' => '<h5>Prices</h5>
+    'recent_changes_110_summary' => 'Earlier in v1: 1.1.0, The Ecosystem Era: Market Expansion',
+    'recent_changes_110_body' => '<h5>Prices</h5>
     <ul>
         <li><strong>Citadel markets read through ESI.</strong> Any structure a director in your ESI Key Pool can dock at can be a market now: add it on the <strong>Markets</strong> page with its structure ID in the slug field. The director\'s token needs the <code>esi-markets.structure_markets.v1</code> scope. Adding your own markets is back, with Edit and Delete for the ones you add.</li>
         <li><strong>Another provider stands in when one fails.</strong> When a market\'s provider fails a refresh outright, a fallback provider prices the same market: Fuzzwork unless you pick another under <strong>Settings &rarr; Pricing &rarr; Fallback Provider</strong>. Whatever nothing can price keeps its last price. Each market\'s row on the Markets page says how its provider did on the last refresh.</li>

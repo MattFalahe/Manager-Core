@@ -8,7 +8,7 @@ return [
         'permission'    => 'manager-core.view',
         'entries'       => [
             [
-                'name'       => 'Appraisal',
+                'name'       => 'Test Appraisal',
                 'icon'       => 'fas fa-coins',
                 'route'      => 'manager-core.appraisal.index',
                 'permission' => 'manager-core.appraisal',

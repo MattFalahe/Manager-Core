@@ -1088,32 +1088,40 @@ class PricingService implements \ManagerCore\Contracts\PricingServiceInterface
      */
     public function registerTypes($pluginName, array $typeIds, $market = 'jita', $priority = 1, $immediateRefresh = true)
     {
-        // Find which type IDs are new (not yet subscribed by any plugin for this market)
-        $existingTypeIds = TypeSubscription::where('market', $market)
-            ->whereIn('type_id', $typeIds)
-            ->pluck('type_id')
-            ->toArray();
-
-        foreach ($typeIds as $typeId) {
-            TypeSubscription::updateOrCreate(
-                [
-                    'plugin_name' => $pluginName,
-                    'type_id' => $typeId,
-                    'market' => $market,
-                ],
-                [
-                    'priority' => $priority,
-                ]
-            );
+        $typeIds = array_values(array_unique(array_map('intval', $typeIds)));
+        if (empty($typeIds)) {
+            return;
         }
 
-        Log::info("[Manager Core] Plugin '{$pluginName}' registered " . count($typeIds) . " type IDs for market '{$market}'");
+        // Plugins call this from their boot, so on every process start, and
+        // nearly always with nothing new. One read says both which types no
+        // plugin had subscribed at this market and what this one holds.
+        $atMarket = [];
+        $held = [];
+        foreach ($this->typeSubscriptionRows((string) $market, $typeIds) as $row) {
+            $typeId = (int) $row->type_id;
+            $atMarket[$typeId] = true;
+            if (strcasecmp((string) $row->plugin_name, (string) $pluginName) === 0) {
+                $held[$typeId] = (int) $row->priority;
+            }
+        }
+
+        $missing = array_values(array_filter($typeIds, fn ($typeId) => !isset($held[$typeId])));
+        $moved = array_keys(array_filter($held, fn ($heldPriority) => $heldPriority !== (int) $priority));
+
+        if ($missing || $moved) {
+            [$added, $changed] = $this->saveTypeSubscriptions((string) $pluginName, (string) $market, $missing, $moved, (int) $priority);
+            if ($added || $changed) {
+                Log::info("[Manager Core] Plugin '{$pluginName}' registered " . count($typeIds) . " type IDs for market '{$market}'"
+                    . " ({$added} new" . ($changed ? ", {$changed} at a new priority" : '') . ')');
+            }
+        }
 
         // A first fetch for what has none yet: types nobody had subscribed
         // at this market, and subscribed ones still without a stored price.
         if ($immediateRefresh) {
             $toFetch = array_values(array_unique(array_merge(
-                array_map('intval', array_diff($typeIds, $existingTypeIds)),
+                array_values(array_filter($typeIds, fn ($typeId) => !isset($atMarket[$typeId]))),
                 $this->typeIdsWithoutPrice((string) $market, $typeIds)
             )));
 
@@ -1121,6 +1129,57 @@ class PricingService implements \ManagerCore\Contracts\PricingServiceInterface
                 $this->queueFirstFetch((string) $market, $toFetch);
             }
         }
+    }
+
+    /**
+     * Every subscription to these types at this market, whichever plugin
+     * holds it.
+     *
+     * @return iterable<TypeSubscription>
+     */
+    protected function typeSubscriptionRows(string $market, array $typeIds): iterable
+    {
+        $rows = [];
+        foreach (array_chunk($typeIds, 1000) as $chunk) {
+            foreach (TypeSubscription::where('market', $market)->whereIn('type_id', $chunk)->get(['plugin_name', 'type_id', 'priority']) as $row) {
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Add the types the plugin is missing and move the ones it holds at
+     * another priority. A row another process added in the meantime is left
+     * as it is.
+     *
+     * @return array{0: int, 1: int} rows added, rows moved
+     */
+    protected function saveTypeSubscriptions(string $pluginName, string $market, array $missing, array $moved, int $priority): array
+    {
+        $now = now();
+        $added = 0;
+        foreach (array_chunk($missing, 500) as $chunk) {
+            $added += TypeSubscription::insertOrIgnore(array_map(fn ($typeId) => [
+                'plugin_name' => $pluginName,
+                'type_id' => $typeId,
+                'market' => $market,
+                'priority' => $priority,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], $chunk));
+        }
+
+        $changed = 0;
+        foreach (array_chunk($moved, 1000) as $chunk) {
+            $changed += TypeSubscription::where('plugin_name', $pluginName)
+                ->where('market', $market)
+                ->whereIn('type_id', $chunk)
+                ->update(['priority' => $priority, 'updated_at' => $now]);
+        }
+
+        return [$added, $changed];
     }
 
     /**

@@ -7,10 +7,17 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use ManagerCore\Models\Setting;
+use ManagerCore\Services\Watchdog\Checks\BridgeLinkBrokenCheck;
 use ManagerCore\Services\Watchdog\Checks\EsiFastPollFailingCheck;
+use ManagerCore\Services\Watchdog\Checks\EsiFastPollQuietCheck;
+use ManagerCore\Services\Watchdog\Checks\EsiKeyPoolUnusableCheck;
 use ManagerCore\Services\Watchdog\Checks\EventBusFailuresCheck;
+use ManagerCore\Services\Watchdog\Checks\PluginNeedsNewerCoreCheck;
+use ManagerCore\Services\Watchdog\Checks\PluginQuietCheck;
 use ManagerCore\Services\Watchdog\Checks\PluginUpdatesAvailableCheck;
 use ManagerCore\Services\Watchdog\Checks\PriceCronOverdueCheck;
+use ManagerCore\Services\Watchdog\Checks\PriceFallbackPersistingCheck;
+use ManagerCore\Services\Watchdog\Checks\PricingPreferenceUnservedCheck;
 use ManagerCore\Services\Watchdog\Checks\ProviderUnavailableCheck;
 
 /**
@@ -51,14 +58,23 @@ class WatchdogService
     public function __construct()
     {
         // Hardcoded check registry — could be made discoverable later if
-        // we ever want plugins to contribute their own checks, but for
-        // v1.0.0 the five MC-internal checks are all we have.
+        // we ever want plugins to contribute their own checks. Grouped by
+        // what they watch: the bus, prices, ESI, then the ecosystem around
+        // Manager Core, which is the part no single plugin can see for
+        // itself.
         $this->checks = [
             new EventBusFailuresCheck(),
             new PriceCronOverdueCheck(),
-            new EsiFastPollFailingCheck(),
+            new PriceFallbackPersistingCheck(),
+            new PricingPreferenceUnservedCheck(),
             new ProviderUnavailableCheck(),
+            new EsiFastPollFailingCheck(),
+            new EsiFastPollQuietCheck(),
+            new EsiKeyPoolUnusableCheck(),
             new PluginUpdatesAvailableCheck(),
+            new PluginNeedsNewerCoreCheck(),
+            new PluginQuietCheck(),
+            new BridgeLinkBrokenCheck(),
         ];
     }
 
@@ -197,8 +213,7 @@ class WatchdogService
      * Bypasses dedup AND the exclusion window (the operator is in the
      * diagnostic page specifically to test, not waiting for the cron).
      *
-     * $checkName matches WatchdogCheck::name() — 'eventbus_failures',
-     * 'price_cron_overdue', 'esi_fast_poll_failing', 'provider_unavailable'.
+     * $checkName is the WatchdogCheck::name() of any check in the registry.
      *
      * Returns:
      *   ['success' => bool, 'message' => string, 'preview' => array]
@@ -311,6 +326,136 @@ class WatchdogService
                             'unavailable_providers' => 'janice: Janice refused the request with HTTP 401 (check the API key), since 2026-10-30 14:00 UTC',
                             'failing_markets' => 'c-j6mt-keepstar (MCPraisal: No character to read this structure with. Goonpraisal priced 212 of 230 type(s) meanwhile.)',
                             'providers_in_use' => 'fuzzwork, janice, goonpraisal',
+                            'note' => 'SAMPLE — not a real condition',
+                        ],
+                    ],
+                ];
+
+            case 'price_fallback_persisting':
+                return [
+                    'label' => 'Fallback provider standing in (sample)',
+                    'alert' => [
+                        'title' => 'A market is being priced by its fallback (sample)',
+                        'message' => 'SAMPLE: Insmother (C-J6MT): Goonpraisal last stored a price there 31h ago, and Fuzzwork has been answering instead. '
+                            . 'Plugins reading those markets are being served someone else\'s book. Test the market\'s own provider on the Markets page, '
+                            . 'and check its credentials at MC > Settings > Pricing. See Diagnostics > Price Providers for what each provider can price where.',
+                        'severity' => 'warning',
+                        'context' => [
+                            'markets_on_fallback' => 1,
+                            'standing_in' => 'Fuzzwork',
+                            'silent_for_hours' => 8,
+                            'note' => 'SAMPLE — not a real condition',
+                        ],
+                    ],
+                ];
+
+            case 'pricing_preference_unserved':
+                return [
+                    'label' => 'Pricing preference cannot be served (sample)',
+                    'alert' => [
+                        'title' => 'A pricing preference cannot be served (sample)',
+                        'message' => 'SAMPLE: Mining Manager is set to read Insmother (C-J6MT) through Janice, which cannot price it: Janice prices Jita and Amarr only. '
+                            . 'It reads the market\'s own prices instead. Fix them at MC > Settings > Pricing Preferences, or re-enable the market on the Markets page. '
+                            . 'See Diagnostics > Price Providers for what each provider can price where.',
+                        'severity' => 'warning',
+                        'context' => [
+                            'unserved_count' => 1,
+                            'plugins_affected' => 'mining-manager',
+                            'note' => 'SAMPLE — not a real condition',
+                        ],
+                    ],
+                ];
+
+            case 'esi_fast_poll_quiet':
+                return [
+                    'label' => 'ESI fast-poll quiet (sample)',
+                    'alert' => [
+                        'title' => 'ESI fast-poll has gone quiet (sample)',
+                        'message' => 'SAMPLE: The fast-poll last reported in 48min ago. It runs every 2min, so that is 24 missed run(s). '
+                            . 'Waiting on it: structure-manager. Notification detection is down to SeAT\'s own refresh meanwhile. Check that the '
+                            . 'scheduler is running and that a queue worker is alive, then the failed jobs table. See Diagnostics > API Status for '
+                            . 'the pool, and Plugin Bridge for the last worker snapshot.',
+                        'severity' => 'warning',
+                        'context' => [
+                            'snapshot_age_min' => 48,
+                            'poll_interval_min' => 2,
+                            'threshold_min' => 15,
+                            'last_poll_report_at' => '2026-11-30 09:12:00 UTC',
+                            'handlers_registered' => 23,
+                            'plugins_waiting' => 'structure-manager',
+                            'note' => 'SAMPLE — not a real condition',
+                        ],
+                    ],
+                ];
+
+            case 'esi_key_pool_unusable':
+                return [
+                    'label' => 'ESI key pool cannot poll (sample)',
+                    'alert' => [
+                        'title' => 'ESI key pool cannot poll (sample)',
+                        'message' => 'SAMPLE: All 4 enabled key(s) are inside their auto-recovery suspension, so there is nothing to poll right now. '
+                            . 'A whole pool suspended at once usually means expired tokens or a missing notifications scope rather than one bad key. '
+                            . 'See Diagnostics > API Status and the ESI Key Pool page.',
+                        'severity' => 'warning',
+                        'context' => [
+                            'pool_size' => 4,
+                            'eligible_keys' => 0,
+                            'handlers_registered' => 23,
+                            'suspended_keys' => 4,
+                            'note' => 'SAMPLE — not a real condition',
+                        ],
+                    ],
+                ];
+
+            case 'plugin_needs_newer_core':
+                return [
+                    'label' => 'Plugin needs a newer Manager Core (sample)',
+                    'alert' => [
+                        'title' => 'A plugin needs a newer Manager Core (sample)',
+                        'message' => 'SAMPLE: Structure Manager 2.1.0 needs Manager Core 1.3.0 or later. Manager Core 1.2.0 is installed. '
+                            . 'Update Manager Core (`mattfalahe/manager-core`); 1.3.0 is the newest release. Until then those plugins work as far as '
+                            . 'this version lets them, and anything they need from a newer Manager Core does nothing.',
+                        'severity' => 'warning',
+                        'context' => [
+                            'behind_count' => 1,
+                            'core_version' => '1.2.0',
+                            'plugins_behind' => 'structure-manager wants 1.3.0',
+                            'note' => 'SAMPLE — not a real condition',
+                        ],
+                        // No dedup_keys on the sample, so previewing it cannot
+                        // suppress the real alert for a day.
+                    ],
+                ];
+
+            case 'plugin_quiet':
+                return [
+                    'label' => 'Plugin has gone quiet (sample)',
+                    'alert' => [
+                        'title' => 'Structure Manager has gone quiet (sample)',
+                        'message' => "SAMPLE: Structure Manager 2.1.0 last announced itself 3h ago and is still installed, so its boot is failing before it reaches Manager Core.\n"
+                            . 'Check the SeAT log for errors from Structure Manager while it boots. Diagnostics > Plugin Connections shows when each kind of process last heard from it.',
+                        'severity' => 'warning',
+                        'context' => [
+                            'quiet_plugins' => 'structure-manager',
+                            'quiet_after_hours' => 2,
+                            'note' => 'SAMPLE — not a real condition',
+                        ],
+                    ],
+                ];
+
+            case 'bridge_link_broken':
+                return [
+                    'label' => 'Plugin Bridge link broken (sample)',
+                    'alert' => [
+                        'title' => 'Plugin Bridge links are broken (sample)',
+                        'message' => "SAMPLE:\n• HR Manager 1.1.0 calls blueprint.getMemberStats on Blueprint Manager 2.0.0, which does not provide it.\n"
+                            . "• The queue worker has not got Corp Wallet Manager's wallet.getCorpSummary. It still runs Corp Wallet Manager 3.0.1; 3.0.2 is installed.\n"
+                            . 'A call nothing answers means the two plugins are out of step: update the one being called. Restart the queue worker so it loads the '
+                            . 'installed code. Diagnostics > Plugin Connections lists every link.',
+                        'severity' => 'warning',
+                        'context' => [
+                            'broken_links' => 2,
+                            'plugins_affected' => 'hr-manager, corp-wallet-manager',
                             'note' => 'SAMPLE — not a real condition',
                         ],
                     ],
@@ -530,6 +675,7 @@ class WatchdogService
         $color = match ($alert['severity'] ?? 'warning') {
             'critical' => 0xff5252,
             'resolved' => 0x1cc88a,
+            'info' => 0x3b82f6,
             default => 0xffc107,
         };
         $fields = [];
@@ -570,6 +716,7 @@ class WatchdogService
         $color = match ($alert['severity'] ?? 'warning') {
             'critical' => 'danger',
             'resolved' => 'good',
+            'info' => '#3b82f6',
             default => 'warning',
         };
         $fields = [];

@@ -25,7 +25,7 @@ class ManagerCore
      * on a newer MC version. Keep it the same as the release tag: composer.json
      * has no version, Packagist takes it from the tag.
      */
-    const VERSION = '1.2.0';
+    const VERSION = '1.2.1';
 
     /**
      * The major.minor channel — useful for "any 1.x" gating.

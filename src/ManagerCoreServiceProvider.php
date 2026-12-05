@@ -59,6 +59,27 @@ class ManagerCoreServiceProvider extends AbstractSeatPlugin
 
         // Boot the plugin bridge
         $this->bootPluginBridge();
+
+        $this->watchQueueWorker();
+    }
+
+    /**
+     * Let the queue worker report what it has registered, from inside itself.
+     *
+     * A worker boots once and keeps the code and capabilities it started with
+     * until it is restarted, so nothing outside it can say what it can do. The
+     * listener costs a clock check per job; Handshakes records at most once
+     * every few minutes, and only in a worker.
+     */
+    private function watchQueueWorker(): void
+    {
+        $this->app['events']->listen(\Illuminate\Queue\Events\JobProcessing::class, function () {
+            try {
+                $this->app->make(\ManagerCore\Services\Ecosystem\Handshakes::class)->observeWorker();
+            } catch (\Throwable $e) {
+                Log::debug('[Manager Core] Could not record the queue worker\'s view: ' . $e->getMessage());
+            }
+        });
     }
 
     /**
@@ -95,6 +116,10 @@ class ManagerCoreServiceProvider extends AbstractSeatPlugin
         $this->app->singleton(\ManagerCore\Services\EventBus::class);
         $this->app->singleton(\ManagerCore\Services\ESI\EsiNotificationRegistry::class);
         $this->app->singleton(\ManagerCore\Services\Watchdog\WatchdogService::class);
+        $this->app->singleton(\ManagerCore\Services\Ecosystem\PluginManifest::class);
+        $this->app->singleton(\ManagerCore\Services\Ecosystem\EcosystemHealth::class);
+        // A singleton because announcements wait in it until every provider has booted.
+        $this->app->singleton(\ManagerCore\Services\Ecosystem\Handshakes::class);
 
         // M24: Bind public interfaces to the concrete singletons so consumer
         // plugins can depend on the contract instead of the concrete class.
@@ -674,7 +699,10 @@ class ManagerCoreServiceProvider extends AbstractSeatPlugin
                 return false;
             });
 
-            Log::info('[Manager Core] Registered capabilities with Plugin Bridge');
+            $names = $bridge->registeredCapabilityNames('ManagerCore')['ManagerCore'] ?? [];
+            sort($names);
+            \ManagerCore\Helpers\LogWhenChanged::write('info', 'capabilities', $names,
+                '[Manager Core] Registered ' . count($names) . ' capabilities with Plugin Bridge');
         } catch (\Exception $e) {
             Log::warning('[Manager Core] Could not register capabilities: ' . $e->getMessage());
         }

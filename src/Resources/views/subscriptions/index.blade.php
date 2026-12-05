@@ -320,16 +320,23 @@
                             $marketSubs = $subscriptions[$market];
                             $marketKey = strtolower($market);
                             $isFirst = ($market === $firstMarket);
-                            $pluginGroups = $marketSubs->groupBy('plugin_name');
+                            // One card per plugin and the provider it reads
+                            // through: the market's own price, or a provider
+                            // the plugin named.
+                            $pluginGroups = $marketSubs->groupBy(fn ($sub) => $sub->plugin_name . '|' . $sub->provider);
                         @endphp
                         <div class="tab-pane fade {{ $isFirst ? 'show active' : '' }}"
                              id="mc-subs-pane-{{ $marketKey }}"
                              role="tabpanel">
-                            @foreach($pluginGroups as $plugin => $pluginSubs)
+                            @foreach($pluginGroups as $groupKey => $pluginSubs)
                                 @php
+                                    $first = $pluginSubs->first();
+                                    $plugin = $first->plugin_name;
+                                    $isVariant = $first->provider !== '';
                                     $pluginInfo = \ManagerCore\Models\TypeSubscription::PLUGIN_MANAGED[$plugin] ?? null;
                                     $isManaged = $pluginInfo !== null;
-                                    $tableId = 'mc-subs-table-' . $marketKey . '-' . preg_replace('/[^a-z0-9]/i', '-', $plugin);
+                                    $canRemove = !$isManaged && !$isVariant;
+                                    $tableId = 'mc-subs-table-' . $marketKey . '-' . preg_replace('/[^a-z0-9]/i', '-', $groupKey);
                                 @endphp
                                 <div class="card mb-3 {{ $isManaged ? 'card-outline card-' . $pluginInfo['color'] : '' }}">
                                     <div class="card-header">
@@ -342,10 +349,15 @@
                                             <strong>{{ $plugin }}</strong>
                                             <span class="badge badge-secondary"><i class="fas fa-hand-paper"></i> Manual</span>
                                         @endif
+                                        @if($isVariant)
+                                            <span class="badge badge-primary" title="Kept for this plugin through the provider it named, next to the market's own price"><i class="fas fa-random"></i> Through {{ $first->provider_label }}</span>
+                                        @else
+                                            <span class="badge badge-dark" title="The price every plugin reads at this market"><i class="fas fa-store"></i> Market's own price ({{ $first->provider_label }})</span>
+                                        @endif
                                         <span class="badge badge-secondary">{{ $pluginSubs->count() }} types</span>
                                         <div class="card-tools">
-                                            @if($isManaged)
-                                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Managed by {{ $pluginInfo['label'] }} — unsubscribe from that plugin's settings">
+                                            @if(!$canRemove)
+                                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Managed by {{ $pluginInfo['label'] ?? $plugin }} — unsubscribe from that plugin's settings">
                                                     <i class="fas fa-lock"></i> Protected
                                                 </button>
                                             @else
@@ -373,24 +385,35 @@
                                                     <th>Type ID</th>
                                                     <th>Type Name</th>
                                                     <th>Priority</th>
+                                                    <th>Price fetched</th>
                                                     <th>Subscribed</th>
-                                                    @if(!$isManaged)
+                                                    @if($canRemove)
                                                     <th>Actions</th>
                                                     @endif
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 @foreach($pluginSubs as $sub)
+                                                @php
+                                                    $fetchedAt = $sub->fetched_at ? \Carbon\Carbon::parse($sub->fetched_at) : null;
+                                                @endphp
                                                 <tr class="mc-subs-row">
                                                     <td>{{ $sub->type_id }}</td>
-                                                    <td>{{ $sub->type->typeName ?? 'Unknown' }}</td>
+                                                    <td>{{ $sub->type_name ?? 'Unknown' }}</td>
                                                     <td>
                                                         <span class="badge badge-{{ $sub->priority >= 7 ? 'danger' : ($sub->priority >= 4 ? 'warning' : 'secondary') }}">
                                                             {{ $sub->priority }}
                                                         </span>
                                                     </td>
-                                                    <td>{{ $sub->created_at->diffForHumans() }}</td>
-                                                    @if(!$isManaged)
+                                                    <td>
+                                                        @if($fetchedAt)
+                                                            <span title="{{ $fetchedAt->toDateTimeString() }} UTC">{{ $fetchedAt->diffForHumans() }}</span>
+                                                        @else
+                                                            <span class="text-muted">Not yet</span>
+                                                        @endif
+                                                    </td>
+                                                    <td>{{ $sub->created_at ? $sub->created_at->diffForHumans() : '-' }}</td>
+                                                    @if($canRemove)
                                                     <td>
                                                         <form method="POST" action="{{ route('manager-core.subscriptions.unsubscribe', $sub->id) }}" style="display: inline;">
                                                             @csrf

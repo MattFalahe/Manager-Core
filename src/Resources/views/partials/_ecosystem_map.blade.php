@@ -54,9 +54,22 @@
         ['id' => 'pings', 'name' => 'SeAT Broadcast', 'icon' => 'fab fa-discord', 'kind' => 'family'],
         ['id' => 'bb', 'name' => 'Buyback Manager', 'icon' => 'fas fa-exchange-alt', 'kind' => 'family'],
         ['id' => 'bp', 'name' => 'Blueprint Manager', 'icon' => 'fas fa-clipboard-list', 'kind' => 'family'],
+        // A node with 'soon' => true is family that no release connects to
+        // Manager Core yet: its spoke is drawn as one still to come.
+        ['id' => 'rm', 'name' => 'Ratting Manager', 'icon' => 'fas fa-crosshairs', 'kind' => 'family'],
     ];
+    // Its ring place and links go into the page only where it is installed,
+    // so an install without it has no trace of it, not even in the source.
+    $fmRing = ['hr', 'cwm', 'pings', 'mm', 'sm', 'bb', 'bp', 'rm'];
+    $fmMarketFlows = [];
     if ($fmMarket) {
         $fmNodes[] = ['id' => 'mkt', 'name' => 'Market Manager', 'icon' => 'fas fa-chart-line', 'kind' => 'family'];
+        array_splice($fmRing, 6, 0, ['mkt']);
+        $fmMarketFlows = [
+            ['f' => 'mc', 't' => 'mkt', 'mc' => true, 'k' => 'data', 'l' => 'everything: it is built on Manager Core, so its watches, charts and deal alerts have no prices'],
+            ['f' => 'pings', 't' => 'mkt', 'mc' => false, 'k' => 'pick', 'l' => 'the curated Broadcast role list in its Discord role picker'],
+            ['f' => 'conn', 't' => 'mkt', 'mc' => false, 'k' => 'pick', 'l' => 'Connector roles in its Discord role picker'],
+        ];
     }
     foreach ($fmCompatible as $fmPlugin) {
         $fmNodes[] = ['id' => $fmPlugin['id'], 'name' => $fmPlugin['name'], 'icon' => $fmPlugin['icon'], 'kind' => 'compatible'];
@@ -85,6 +98,7 @@
            Discord role pickers, which stay hidden until you hover. */
         .fm-scope .fm-edge { fill: none; transition: opacity 0.18s, stroke-width 0.18s; }
         .fm-scope .fm-edge.spoke { stroke-width: 2.4; opacity: 0.55; }
+        .fm-scope .fm-edge.spoke.soon { stroke-dasharray: 4 5; opacity: 0.3; }
         .fm-scope .fm-edge.data { stroke-width: 1.8; opacity: 0.45; }
         .fm-scope .fm-edge.pick { stroke-width: 1; opacity: 0; }
         .fm-scope .fm-edge.hl { opacity: 0.97; stroke-width: 3.2; }
@@ -139,7 +153,7 @@
         }
     </style>
 
-    <p class="fm-intro">Manager Core is the hub. Each plugin of the family has a spoke to it, because whatever one plugin sends another travels through Manager Core. Compatible plugins, from outside the suite but connected to Manager Core on their own, are in the band on the left. The external SeAT plugins the family builds on are in the band on the right, and their yellow lines are the only ones that bypass Manager Core. <strong>Click any plugin to switch it off</strong> and the panel below shows what the rest loses. Hover a plugin to light up the links it uses, Discord role pickers included.</p>
+    <p class="fm-intro">Manager Core is the hub. Each plugin of the family has a spoke to it, because whatever one plugin sends another travels through Manager Core. A dashed spoke is a plugin whose link to Manager Core is still to come. Compatible plugins, from outside the suite but connected to Manager Core on their own, are in the band on the left. The external SeAT plugins the family builds on are in the band on the right, and their yellow lines are the only ones that bypass Manager Core. <strong>Click any plugin to switch it off</strong> and the panel below shows what the rest loses. Hover a plugin to light up the links it uses, Discord role pickers included.</p>
 
     <div class="fm-wrap">
         <div class="fm-canvas" id="fmCanvas">
@@ -162,7 +176,7 @@
                 </defs>
             </svg>
             @foreach($fmNodes as $n)
-                <div class="fm-node {{ $n['kind'] }}" data-id="{{ $n['id'] }}" data-kind="{{ $n['kind'] }}">
+                <div class="fm-node {{ $n['kind'] }}" data-id="{{ $n['id'] }}" data-kind="{{ $n['kind'] }}" data-soon="{{ empty($n['soon']) ? '0' : '1' }}">
                     <div class="fm-ic"><i class="{{ $n['icon'] }}"></i></div>
                     <div class="fm-lbl">{{ $n['name'] }}</div>
                 </div>
@@ -176,6 +190,9 @@
                 <span class="fm-dot" style="background:#2a2620;border:1px dashed #fbbf24;"></span> External SeAT plugin
                 <span class="fm-line" style="background: linear-gradient(90deg,#667eea,#9d6ad6);"></span> Through Manager Core
                 <span class="fm-line" style="background:#fbbf24;"></span> Direct, outside Manager Core
+                @if (collect($fmNodes)->contains(fn ($n) => !empty($n['soon'])))
+                    <span class="fm-line" style="background: repeating-linear-gradient(90deg,#7d8bd8 0 4px,transparent 4px 8px);"></span> Coming soon
+                @endif
             </span>
             <button type="button" id="fmReset" class="btn btn-sm btn-mc-primary"><i class="fas fa-undo"></i> Reset</button>
         </div>
@@ -192,11 +209,12 @@
             var SVGNS = 'http://www.w3.org/2000/svg';
             var nodes = canvas.querySelectorAll('.fm-node');
 
-            var NAME = {}, KIND = {}, compat = [];
+            var NAME = {}, KIND = {}, SOON = {}, compat = [];
             nodes.forEach(function (n) {
                 var id = n.getAttribute('data-id');
                 NAME[id] = n.querySelector('.fm-lbl').textContent;
                 KIND[id] = n.getAttribute('data-kind');
+                SOON[id] = n.getAttribute('data-soon') === '1';
                 if (KIND[id] === 'compatible') compat.push(id);
             });
 
@@ -207,7 +225,7 @@
             // so there is always a gap at 180 degrees, where the compatible
             // band's lines come in.
             var RING = { cx: 50, cy: 50, rx: 22, ry: 22 / 0.6 };
-            var ringIds = ['hr', 'cwm', 'pings', 'mm', 'sm', 'bb', 'mkt', 'bp'].filter(function (id) { return NAME[id] !== undefined; });
+            var ringIds = @json($fmRing).filter(function (id) { return NAME[id] !== undefined; });
             var STEP = 360 / ringIds.length;
             var START = 180 - STEP / 2 - STEP * Math.round((270 - STEP / 2) / STEP);
             var ANGLE = {};
@@ -243,28 +261,29 @@
                 { f:'mm', t:'hr', mc:true, k:'data', l:'the mining activity timeline and corp ore-op attendance' },
                 { f:'pings', t:'hr', mc:true, k:'data', l:'FC activity and the fleet-commander roster' },
                 { f:'sm', t:'hr', mc:true, k:'data', l:'the structure-compliance tab on Corp Health (per-structure doctrine compliance vs alliance fits)' },
+                { f:'rm', t:'hr', mc:true, k:'data', l:'what each member got from ratting and paid the corporation, the Ratter badge and the Ratters count, and word when a regular ratter goes quiet or leaves' },
+                { f:'rm', t:'cwm', mc:true, k:'data', l:'My Ratting on the member page, Expected Cut vs Landed on the director\'s Profit Attribution tab, and whether a member with a contribution drop has gone quiet' },
                 { f:'sm', t:'mm', mc:true, k:'data', l:'extraction at-risk / lost alerts when a structure is attacked' },
                 { f:'sm', t:'pings', mc:true, k:'data', l:'structure timers on the fleet calendar' },
                 { f:'mm', t:'pings', mc:true, k:'data', l:'mining extractions on the FC opportunities board' },
                 { f:'mc', t:'sm', mc:true, k:'data', l:'two of its three ESI detection paths: the ~2 minute Manager Core fast-poll, which rides on MC\'s shared director key pool, and MC\'s sweep of SeAT\'s notifications every minute. Without them, structure attack / reinforcement-timer / fuel alerts fall back to the native ~15-20 minute sweep, so the most time-critical notifications often arrive too late to act on' },
                 { f:'mc', t:'mm', mc:true, k:'data', l:'centralised ore pricing (falls back to local price sources)' },
                 { f:'mc', t:'bb', mc:true, k:'data', l:'Manager Core pricing for appraisals (falls back to its own chain)' },
-                { f:'mc', t:'mkt', mc:true, k:'data', l:'everything: it is built on Manager Core, so its watches, charts and deal alerts have no prices' },
                 { f:'price', t:'mc', mc:false, k:'data', l:'the optional seat-prices source in the pricing chain (Mining and Buyback price through it)' },
                 { f:'fit', t:'pings', mc:false, k:'data', l:'attaching fitting doctrines to broadcasts' },
                 { f:'pings', t:'mm', mc:false, k:'pick', l:'the curated Broadcast role list in its Discord role picker' },
                 { f:'pings', t:'sm', mc:false, k:'pick', l:'the curated Broadcast role list in its Discord role picker' },
                 { f:'pings', t:'cwm', mc:false, k:'pick', l:'the curated Broadcast role list in its Discord role picker' },
                 { f:'pings', t:'bb', mc:false, k:'pick', l:'the curated Broadcast role list in its Discord role picker' },
-                { f:'pings', t:'mkt', mc:false, k:'pick', l:'the curated Broadcast role list in its Discord role picker' },
+                { f:'pings', t:'rm', mc:false, k:'pick', l:'the curated Broadcast role list in its Discord role picker' },
                 { f:'conn', t:'hr', mc:false, k:'pick', l:'Connector roles in its Discord role picker, plus Discord-role-based activity tiers' },
                 { f:'conn', t:'mm', mc:false, k:'pick', l:'Connector roles in its Discord role picker' },
                 { f:'conn', t:'sm', mc:false, k:'pick', l:'Connector roles in its Discord role picker' },
                 { f:'conn', t:'cwm', mc:false, k:'pick', l:'Connector roles in its Discord role picker' },
                 { f:'conn', t:'bb', mc:false, k:'pick', l:'Connector roles in its Discord role picker' },
                 { f:'conn', t:'pings', mc:false, k:'pick', l:'Connector roles in its Discord role picker' },
-                { f:'conn', t:'mkt', mc:false, k:'pick', l:'Connector roles in its Discord role picker' }
-            ].concat(@json($fmCompatibleFlows)).filter(function (fl) { return POS[fl.f] && POS[fl.t]; });
+                { f:'conn', t:'rm', mc:false, k:'pick', l:'Connector roles in its Discord role picker' }
+            ].concat(@json($fmMarketFlows), @json($fmCompatibleFlows)).filter(function (fl) { return POS[fl.f] && POS[fl.t]; });
 
             function esc(s) {
                 return String(s).replace(/[&<>"']/g, function (c) {
@@ -307,7 +326,7 @@
             // One spoke per plugin that reaches the others through Manager Core.
             var spokes = {};
             ringIds.forEach(function (id) {
-                spokes[id] = line(POS.mc, POS[id], 'url(#fmGradFam)', 'spoke');
+                spokes[id] = line(POS.mc, POS[id], 'url(#fmGradFam)', SOON[id] ? 'spoke soon' : 'spoke');
             });
             compat.forEach(function (id) {
                 spokes[id] = line(POS.mc, POS[id], '#3ec9dd', 'spoke', viaGap(POS[id]));
