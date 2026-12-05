@@ -138,8 +138,11 @@ jobs:
       - name: Manifest, Blade, migrations, comments, CDN, modals
         run: php kit/ci/ecosystem/check.php static plugin --since="$SINCE"
 
+  # A matrix job's name carries no matrix value: GitHub adds the value itself
+  # when the job runs, and a skipped job's name is never filled in, so a value
+  # here reaches notifications as a raw ${{ }} placeholder.
   classes:
-    name: Classes on PHP ${{ matrix.php }}
+    name: Classes on PHP
     needs: plan
     if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest
@@ -187,7 +190,7 @@ jobs:
         run: php kit/ci/ecosystem/check.php classes plugin --autoload=seat/vendor/autoload.php
 
   install:
-    name: SeAT install, Manager Core ${{ matrix.mc }}
+    name: SeAT install, Manager Core
     needs: plan
     if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest

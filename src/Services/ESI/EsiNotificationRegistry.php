@@ -3,6 +3,7 @@
 namespace ManagerCore\Services\ESI;
 
 use Illuminate\Support\Facades\Log;
+use ManagerCore\Helpers\LogWhenChanged;
 use ManagerCore\Models\ESI\EsiNotificationDelivery;
 
 /**
@@ -144,7 +145,9 @@ class EsiNotificationRegistry
             'queued' => $queued,
         ];
 
-        Log::debug(
+        $sorted = $types;
+        sort($sorted);
+        LogWhenChanged::write('debug', 'esi_registry:' . $handlerClass . ':' . md5(implode(',', $sorted)), [$queued, $queueName, $resolvedPlugin],
             'EsiNotificationRegistry: registered ' . count($types) . ' type(s) for ' . $handlerClass . ($queued ? ' [queued]' : ' [sync]'),
             ['types' => $types]
         );

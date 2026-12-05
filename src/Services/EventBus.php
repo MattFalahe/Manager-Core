@@ -60,6 +60,17 @@ class EventBus implements \ManagerCore\Contracts\EventBusInterface
     protected array $publishStack = [];
 
     /**
+     * Each plugin's stored subscriptions, read once while SeAT boots. Every
+     * plugin subscribes to everything it listens for from its boot, so on
+     * every process start, and one read per plugin replaces one per
+     * subscription. Dropped once the boot is over, so a subscribe after it
+     * reads the table as it is then.
+     *
+     * @var array<string, array<string, EventSubscription>>
+     */
+    protected array $bootSubscriptions = [];
+
+    /**
      * Constructor
      */
     public function __construct(PluginBridge $bridge)
@@ -322,10 +333,7 @@ class EventBus implements \ManagerCore\Contracts\EventBusInterface
             $newAttrs['timeout_seconds'] = max(1, min(600, (int) $options['timeout_seconds']));
         }
 
-        $existing = EventSubscription::where('subscriber_plugin', $subscriberPlugin)
-            ->where('event_pattern', $eventPattern)
-            ->where('handler_capability', $handlerCapability)
-            ->first();
+        $existing = $this->findSubscription($subscriberPlugin, $eventPattern, $handlerCapability);
 
         if ($existing) {
             $changed = false;
@@ -348,6 +356,7 @@ class EventBus implements \ManagerCore\Contracts\EventBusInterface
             'handler_capability' => $handlerCapability,
         ], $newAttrs));
 
+        $this->rememberSubscription($subscriberPlugin, $subscription);
         Log::info("[Manager Core] Event subscription created: {$subscriberPlugin} -> {$eventPattern} via {$handlerCapability}");
 
         return $subscription;
@@ -399,10 +408,7 @@ class EventBus implements \ManagerCore\Contracts\EventBusInterface
             $newAttrs['timeout_seconds'] = max(1, min(600, (int) $options['timeout_seconds']));
         }
 
-        $existing = EventSubscription::where('subscriber_plugin', $subscriberPlugin)
-            ->where('event_pattern', $eventPattern)
-            ->where('handler_capability', $capabilityKey)
-            ->first();
+        $existing = $this->findSubscription($subscriberPlugin, $eventPattern, $capabilityKey);
 
         if ($existing) {
             $changed = false;
@@ -425,9 +431,74 @@ class EventBus implements \ManagerCore\Contracts\EventBusInterface
             'handler_capability' => $capabilityKey,
         ], $newAttrs));
 
+        $this->rememberSubscription($subscriberPlugin, $subscription);
         Log::info("[Manager Core] Event handler subscription created: {$subscriberPlugin} -> {$eventPattern} via {$handlerClass}@{$method}");
 
         return $subscription;
+    }
+
+    /**
+     * The stored subscription for this plugin, pattern and handler, or null.
+     */
+    protected function findSubscription(string $subscriberPlugin, string $eventPattern, string $handlerCapability): ?EventSubscription
+    {
+        if (!$this->booting()) {
+            $this->bootSubscriptions = [];
+
+            return $this->subscriptionRow($subscriberPlugin, $eventPattern, $handlerCapability);
+        }
+
+        if (!isset($this->bootSubscriptions[$subscriberPlugin])) {
+            $this->bootSubscriptions[$subscriberPlugin] = [];
+            foreach ($this->subscriptionsOf($subscriberPlugin) as $row) {
+                $this->rememberSubscription($subscriberPlugin, $row);
+            }
+        }
+
+        $key = $eventPattern . "\n" . $handlerCapability;
+        if (isset($this->bootSubscriptions[$subscriberPlugin][$key])) {
+            return $this->bootSubscriptions[$subscriberPlugin][$key];
+        }
+
+        // The table compares names without regard to case, so a pattern
+        // spelled another way can still be a stored row. Creating it again
+        // would break the unique key, so ask the table before calling it new.
+        $row = $this->subscriptionRow($subscriberPlugin, $eventPattern, $handlerCapability);
+        if ($row) {
+            $this->bootSubscriptions[$subscriberPlugin][$key] = $row;
+        }
+
+        return $row;
+    }
+
+    protected function rememberSubscription(string $subscriberPlugin, EventSubscription $subscription): void
+    {
+        if (isset($this->bootSubscriptions[$subscriberPlugin])) {
+            $this->bootSubscriptions[$subscriberPlugin][$subscription->event_pattern . "\n" . $subscription->handler_capability] = $subscription;
+        }
+    }
+
+    protected function booting(): bool
+    {
+        $app = function_exists('app') ? app() : null;
+
+        return $app instanceof \Illuminate\Foundation\Application && !$app->isBooted();
+    }
+
+    protected function subscriptionRow(string $subscriberPlugin, string $eventPattern, string $handlerCapability): ?EventSubscription
+    {
+        return EventSubscription::where('subscriber_plugin', $subscriberPlugin)
+            ->where('event_pattern', $eventPattern)
+            ->where('handler_capability', $handlerCapability)
+            ->first();
+    }
+
+    /**
+     * @return iterable<EventSubscription>
+     */
+    protected function subscriptionsOf(string $subscriberPlugin): iterable
+    {
+        return EventSubscription::where('subscriber_plugin', $subscriberPlugin)->get();
     }
 
     /**
@@ -458,6 +529,7 @@ class EventBus implements \ManagerCore\Contracts\EventBusInterface
         $deleted = EventSubscription::where('subscriber_plugin', $subscriberPlugin)
             ->where('event_pattern', $eventPattern)
             ->delete();
+        unset($this->bootSubscriptions[$subscriberPlugin]);
 
         if ($deleted > 0) {
             Log::info("[Manager Core] Event subscription removed: {$subscriberPlugin} -> {$eventPattern}");
@@ -475,6 +547,7 @@ class EventBus implements \ManagerCore\Contracts\EventBusInterface
     public function unsubscribeAll(string $subscriberPlugin): int
     {
         $count = EventSubscription::where('subscriber_plugin', $subscriberPlugin)->delete();
+        unset($this->bootSubscriptions[$subscriberPlugin]);
 
         if ($count > 0) {
             Log::info("[Manager Core] Removed all {$count} event subscriptions for {$subscriberPlugin}");

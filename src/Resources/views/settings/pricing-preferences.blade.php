@@ -97,6 +97,9 @@
                 that plugin's prices through the provider and refreshes them with the market, so a read is
                 answered from stored prices. Only an item with no price yet is fetched while the plugin
                 waits. A provider that can't price a market can't be picked for it.
+                A plugin can also name a provider itself, as Buyback Manager does for each corporation.
+                That isn't an override, so the dropdown stays on the market's provider; the Status column
+                says what the plugin keeps that way, and <a href="{{ route('manager-core.subscriptions.index') }}">Type Subscriptions</a> lists the items.
             </p>
 
             @if($preferences->isEmpty())
@@ -237,6 +240,12 @@
                                     @elseif($override)
                                         <div class="pp-note">Kept through {{ $override['provider_label'] }}, refreshed with the market.</div>
                                     @endif
+                                    @foreach($pluginReads[$pref->plugin_key] ?? [] as $read)
+                                        <div class="pp-note" title="The plugin named this provider itself. The items are listed on the Type Subscriptions page.">
+                                            <i class="fas fa-random"></i>
+                                            Its own choice: {{ $read['market_name'] }} through {{ $read['provider_label'] }}, {{ $read['items'] }} {{ $read['items'] === 1 ? 'item' : 'items' }}.
+                                        </div>
+                                    @endforeach
                                 </td>
                                 <td class="pp-meta">{{ $pref->notes ?? '-' }}</td>
                                 <td style="text-align:right;">

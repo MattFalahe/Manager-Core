@@ -22,6 +22,7 @@ use ManagerCore\Models\PricingPreference;
 use ManagerCore\Models\Setting;
 use ManagerCore\Models\TypeSubscription;
 use ManagerCore\Models\VariantSubscription;
+use ManagerCore\Services\Ecosystem\EcosystemHealth;
 use ManagerCore\Services\EventBus;
 use ManagerCore\Services\PluginBridge;
 use ManagerCore\Services\PriceProviders\JanicePriceProvider;
@@ -834,6 +835,105 @@ class DiagnosticController extends Controller
                 'plugins' => array_values($byPlugin),
                 'total_plugins_with_capabilities' => count($byPlugin),
                 'total_capabilities' => array_sum(array_map(fn($p) => $p['capability_count'], $byPlugin)),
+            ],
+        ]);
+    }
+
+    /**
+     * GET /diagnostic/ecosystem-health — the wiring between plugins, as the
+     * Watchdog's ecosystem checks read it: what each installed plugin needs
+     * of Manager Core, when each kind of process last heard from it, what the
+     * queue worker runs, and every broken link. The page an operator opens
+     * after one of those alerts, so it reads EcosystemHealth like they do.
+     */
+    public function ecosystemHealth(): JsonResponse
+    {
+        $health = app(EcosystemHealth::class);
+        $now = Carbon::now();
+
+        try {
+            $requirements = collect($health->versionRequirements())->keyBy('plugin')->all();
+            $handshakes = $health->handshakes();
+            $quiet = collect($health->quietPlugins($now))->keyBy('plugin')->all();
+            $links = $health->brokenLinks($now);
+            $installed = $health->installedPlugins();
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()]);
+        }
+
+        $linkedPlugins = array_count_values(array_column($links, 'plugin'));
+        $ago = fn ($at) => $at ? Carbon::parse($at)->diffForHumans(['parts' => 2, 'short' => true]) : null;
+
+        $plugins = [];
+        foreach (array_unique(array_merge(array_keys($installed), array_keys($handshakes))) as $key) {
+            $plugin = $installed[$key] ?? null;
+            $requirement = $requirements[$key] ?? null;
+
+            $heard = [];
+            $worker = null;
+            foreach ($handshakes[$key] ?? [] as $row) {
+                if ($row->source === \ManagerCore\Models\PluginHandshake::SOURCE_CORE) {
+                    $worker = [
+                        'version' => $row->package_version,
+                        'ago' => $ago($row->last_seen_at),
+                        'capabilities' => count(is_array($row->capabilities) ? $row->capabilities : []),
+                    ];
+                    continue;
+                }
+                $heard[$row->context] = ['version' => $row->plugin_version, 'ago' => $ago($row->last_seen_at)];
+            }
+
+            $notes = [];
+            $status = 'pass';
+            if (($requirement['satisfied'] ?? null) === false) {
+                $status = 'fail';
+                $notes[] = 'Needs Manager Core ' . $requirement['requires_core'] . ' or later.';
+            }
+            if (isset($quiet[$key]) && $quiet[$key]['state'] === 'quiet') {
+                $status = 'fail';
+                $notes[] = 'Has stopped announcing itself.';
+            } elseif (isset($quiet[$key]) && $quiet[$key]['state'] === 'gone') {
+                // Removing a plugin on purpose is not a fault; the Watchdog says it as info for the same reason.
+                $status = $status === 'fail' ? 'fail' : 'warn';
+                $notes[] = 'No longer installed.';
+            } elseif (isset($quiet[$key])) {
+                $notes[] = $quiet[$key]['state'] === 'replaced'
+                    ? 'A build that does not announce itself is installed now.'
+                    : 'Quiet, and Manager Core cannot tell whether it is still installed.';
+            }
+            if (!empty($linkedPlugins[$key])) {
+                $status = $status === 'fail' ? 'fail' : 'warn';
+                $notes[] = $linkedPlugins[$key] . ' broken link' . ($linkedPlugins[$key] === 1 ? '' : 's') . ', listed below.';
+            }
+            if ($worker !== null && $plugin !== null && $worker['version'] !== null && $plugin['version'] !== null
+                && $worker['version'] !== $plugin['version']) {
+                $status = $status === 'fail' ? 'fail' : 'warn';
+                $notes[] = 'The queue worker runs ' . $worker['version'] . '; restart it to load ' . $plugin['version'] . '.';
+            }
+
+            $plugins[] = [
+                'plugin' => $key,
+                'label' => $plugin['label'] ?? $key,
+                'installed_version' => $plugin['version'] ?? null,
+                'requires_core' => $requirement['requires_core'] ?? null,
+                'announces' => !empty($heard),
+                'heard' => $heard,
+                'worker' => $worker,
+                'status' => $status,
+                'notes' => $notes,
+            ];
+        }
+
+        usort($plugins, fn ($a, $b) => strcasecmp($a['label'], $b['label']));
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'core_version' => $health->coreVersion(),
+                'core_from_branch' => $health->coreInstalledFromBranch(),
+                'quiet_after_hours' => EcosystemHealth::QUIET_AFTER_SECONDS / 3600,
+                'plugins' => $plugins,
+                'links' => array_map(fn ($link) => ['kind' => $link['kind'], 'plugin' => $link['plugin'], 'text' => $link['text']], $links),
             ],
         ]);
     }

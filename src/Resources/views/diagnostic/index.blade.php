@@ -285,6 +285,7 @@
                         <p><strong>What this tab does:</strong> Tests each compatible plugin's connection to Manager Core — whether its service-provider class loads, whether it is registered on the Plugin Bridge, how many pricing type IDs it subscribes to, which capabilities it exposes, and any detected issues.</p>
                         <p><strong>When to use:</strong> After installing or updating a consumer plugin (Mining Manager, Structure Manager, and the rest), or when a plugin does not appear to be integrating with the hub.</p>
                         <p><strong>Heads up:</strong> The <strong>Test</strong> buttons run live checks against each plugin in real time.</p>
+                        <p><strong>Ecosystem</strong>, at the bottom, is what the Watchdog's ecosystem checks read: which Manager Core each installed plugin needs, when each kind of process last heard from it, what the queue worker has loaded, and every broken link between plugins.</p>
                     </div>
                     <h4 style="color: #e2e8f0; margin-bottom: 15px;"><i class="fas fa-plug"></i> Plugin Connection Testing</h4>
                     <button class="btn btn-mc mb-3" onclick="testAllPlugins()" id="btn-test-all"><i class="fas fa-play"></i> Test All Plugins</button>
@@ -301,6 +302,10 @@
                             @endforeach
                         @endif
                     </div>
+
+                    <h4 style="color: #e2e8f0; margin: 25px 0 15px;"><i class="fas fa-project-diagram"></i> Ecosystem</h4>
+                    <button class="btn btn-mc mb-3" onclick="loadEcosystemHealth()"><i class="fas fa-sync-alt"></i> Refresh</button>
+                    <div id="ecosystem-results"></div>
                 </div>
 
                 {{-- TAB: Price Providers --}}
@@ -1157,8 +1162,75 @@ document.addEventListener('DOMContentLoaded', function () {
                 loadWatchdogTesting();
             }
         });
+        jQuery('a[data-toggle="tab"][href="#tab-plugins"]').on('shown.bs.tab', function () {
+            if (!ecosystemLoaded) {
+                loadEcosystemHealth();
+            }
+        });
     }
 });
+
+// ---- Ecosystem health ----
+// What the Watchdog's ecosystem checks read: what each plugin needs of
+// Manager Core, who has been heard from where, and every broken link.
+let ecosystemLoaded = false;
+function loadEcosystemHealth() {
+    ecosystemLoaded = true;
+    const el = document.getElementById('ecosystem-results');
+    el.innerHTML = '<div class="empty-state"><span class="spinner-sm"><' + '/span> Loading...<' + '/div>';
+
+    fetchJson(baseUrl + '/ecosystem-health').then(function (data) {
+        if (!data.success) {
+            el.innerHTML = resultCard('danger', 'Error', '<p>' + escText(data.message || 'Could not read the ecosystem') + '<' + '/p>');
+            return;
+        }
+        const d = data.data;
+        const badge = { pass: 'healthy', warn: 'warning', fail: 'critical' };
+        const contexts = ['web', 'console', 'queue'];
+
+        const rows = (d.plugins || []).map(function (p) {
+            const heard = contexts.map(function (c) {
+                const h = p.heard[c];
+                return h ? escText(c) + ' ' + escText(h.ago) : '';
+            }).filter(Boolean).join('<br>');
+            const worker = p.worker
+                ? escText(p.worker.version || '?') + ' <span style="color:#8b95a5;">(' + escText(p.worker.ago) + ')<' + '/span>'
+                : '<span style="color:#8b95a5;">not seen<' + '/span>';
+            return '<tr>'
+                + '<td>' + escText(p.label) + '<' + '/td>'
+                + '<td>' + escText(p.installed_version || '?') + '<' + '/td>'
+                + '<td>' + (p.requires_core ? escText(p.requires_core) : '<span style="color:#8b95a5;">not declared<' + '/span>') + '<' + '/td>'
+                + '<td>' + (heard || '<span style="color:#8b95a5;">does not announce itself<' + '/span>') + '<' + '/td>'
+                + '<td>' + worker + '<' + '/td>'
+                + '<td>' + statusBadge(badge[p.status] || 'warning')
+                + (p.notes.length ? '<div style="font-size:0.8rem;color:#cbd5e1;margin-top:4px;">' + p.notes.map(escText).join('<br>') + '<' + '/div>' : '')
+                + '<' + '/td>'
+                + '<' + '/tr>';
+        }).join('');
+
+        let html = resultCard('info', 'Installed plugins, as Manager Core ' + escText(d.core_version) + ' sees them'
+                + (d.core_from_branch ? ' <span style="color:#8b95a5;font-size:0.85rem;">(installed from a branch)<' + '/span>' : ''),
+            '<table class="diag-table"><tr><th>Plugin<' + '/th><th>Installed<' + '/th><th>Needs Manager Core<' + '/th>'
+            + '<th>Last announced itself<' + '/th><th>Queue worker runs<' + '/th><th>Status<' + '/th><' + '/tr>'
+            + rows + '<' + '/table>'
+            + '<p style="font-size:0.78rem;color:#8b95a5;margin-top:8px;">A plugin that announces itself and stays silent for '
+            + escText(d.quiet_after_hours) + ' hours is reported by the Watchdog. The queue worker column is what the worker had loaded '
+            + 'when it last ran a job; it keeps that until it is restarted.<' + '/p>');
+
+        if (!d.links || d.links.length === 0) {
+            html += resultCard('success', 'Bridge links', '<p>No broken links between installed plugins.<' + '/p>');
+        } else {
+            html += resultCard('warning', 'Broken Bridge links (' + d.links.length + ')',
+                '<ul style="margin:8px 0 0 20px;line-height:1.6;">'
+                + d.links.map(function (l) { return '<li>' + escText(l.text) + '<' + '/li>'; }).join('')
+                + '<' + '/ul>');
+        }
+
+        el.innerHTML = html;
+    }).catch(function (e) {
+        el.innerHTML = resultCard('danger', 'Error', '<p>' + escText(e.message) + '<' + '/p>');
+    });
+}
 
 // ---- Master Test ----
 function loadMasterTest() {

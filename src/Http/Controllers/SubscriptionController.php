@@ -3,9 +3,14 @@
 namespace ManagerCore\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Seat\Web\Http\Controllers\Controller;
 use ManagerCore\Services\PricingService;
+use ManagerCore\Models\MarketPrice;
+use ManagerCore\Models\PriceVariant;
 use ManagerCore\Models\TypeSubscription;
+use ManagerCore\Models\VariantSubscription;
 use Seat\Eveapi\Models\Sde\InvType;
 use Seat\Eveapi\Models\Sde\InvGroup;
 use Seat\Eveapi\Models\Sde\InvCategory;
@@ -39,23 +44,88 @@ class SubscriptionController extends Controller
         // with the proper name instead of falling back to the raw key.
         $markets = \ManagerCore\Models\Market::getEffectiveMarkets(false);
 
-        // Get all subscriptions grouped by market and plugin
-        $subscriptions = TypeSubscription::with('type')
-            ->orderBy('market')
-            ->orderBy('plugin_name')
-            ->orderBy('priority', 'desc')
-            ->get()
-            ->groupBy('market');
+        $rows = $this->subscriptionRows($markets);
+        $subscriptions = $rows->groupBy('market');
 
-        // Get statistics
         $stats = [
-            'total_subscriptions' => TypeSubscription::count(),
-            'unique_types' => TypeSubscription::distinct('type_id')->count(),
-            'plugins' => TypeSubscription::distinct('plugin_name')->count(),
-            'markets' => TypeSubscription::distinct('market')->count(),
+            'total_subscriptions' => $rows->count(),
+            'unique_types' => $rows->pluck('type_id')->unique()->count(),
+            'plugins' => $rows->pluck('plugin_name')->unique()->count(),
+            'markets' => $subscriptions->count(),
         ];
 
         return view('manager-core::subscriptions.index', compact('markets', 'subscriptions', 'stats'));
+    }
+
+    /**
+     * Every subscription, for the market's own prices and through a named
+     * provider alike, each with the provider it reads through and when that
+     * price was last fetched. A plugin that names a provider keeps its items
+     * as variants, which a list of the market's own subscriptions never shows.
+     */
+    protected function subscriptionRows(array $markets): \Illuminate\Support\Collection
+    {
+        $ownProvider = fn (string $market) => strtolower((string) ($markets[$market]['provider'] ?? 'fuzzwork')) ?: 'fuzzwork';
+
+        $ownFetched = MarketPrice::query()
+            ->select('market', 'type_id', DB::raw('MAX(updated_at) AS fetched_at'))
+            ->groupBy('market', 'type_id')
+            ->get()
+            ->mapWithKeys(fn ($row) => [$row->market . '|' . $row->type_id => $row->fetched_at]);
+
+        $rows = TypeSubscription::with('type')->get()->map(fn (TypeSubscription $sub) => (object) [
+            'id' => $sub->id,
+            'plugin_name' => (string) $sub->plugin_name,
+            'market' => (string) $sub->market,
+            'provider' => '',
+            'provider_label' => PricingService::PROVIDER_LABELS[$ownProvider((string) $sub->market)] ?? ucfirst($ownProvider((string) $sub->market)),
+            'type_id' => (int) $sub->type_id,
+            'type_name' => $sub->type->typeName ?? null,
+            'priority' => (int) $sub->priority,
+            'created_at' => $sub->created_at,
+            'fetched_at' => $ownFetched[$sub->market . '|' . $sub->type_id] ?? null,
+        ]);
+
+        if (!Schema::hasTable(VariantSubscription::TABLE)) {
+            return $this->sortRows($rows);
+        }
+
+        $variants = VariantSubscription::all();
+        $names = $variants->isEmpty() ? collect() : InvType::whereIn('typeID', $variants->pluck('type_id')->unique()->values())->pluck('typeName', 'typeID');
+        $variantFetched = PriceVariant::query()
+            ->select('market', 'provider', 'type_id', DB::raw('MAX(updated_at) AS fetched_at'))
+            ->groupBy('market', 'provider', 'type_id')
+            ->get()
+            ->mapWithKeys(fn ($row) => [$row->market . '|' . $row->provider . '|' . $row->type_id => $row->fetched_at]);
+
+        foreach ($variants as $sub) {
+            $rows->push((object) [
+                'id' => null,
+                'plugin_name' => (string) $sub->plugin_name,
+                'market' => (string) $sub->market,
+                'provider' => (string) $sub->provider,
+                'provider_label' => PricingService::PROVIDER_LABELS[$sub->provider] ?? ucfirst((string) $sub->provider),
+                'type_id' => (int) $sub->type_id,
+                'type_name' => $names[$sub->type_id] ?? null,
+                'priority' => (int) $sub->priority,
+                'created_at' => $sub->created_at,
+                'fetched_at' => $variantFetched[$sub->market . '|' . $sub->provider . '|' . $sub->type_id] ?? null,
+            ]);
+        }
+
+        return $this->sortRows($rows);
+    }
+
+    /** By market, plugin, the market's own before a named provider, then item name. */
+    protected function sortRows(\Illuminate\Support\Collection $rows): \Illuminate\Support\Collection
+    {
+        return $rows->sortBy(fn ($row) => sprintf('%s|%s|%d|%s|%s',
+            $row->market,
+            $row->plugin_name,
+            $row->provider === '' ? 0 : 1,
+            $row->provider,
+            strtolower((string) ($row->type_name ?? ''))
+        ))->values();
     }
 
     /**

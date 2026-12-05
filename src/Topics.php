@@ -171,7 +171,7 @@ class Topics
                 'publisher' => 'mining-manager',
                 'required' => ['invoice_id'],
                 'idempotency_template' => 'invoice_sent:{invoice_id}',
-                'description' => 'A mining tax invoice was sent to the character.',
+                'description' => 'An invoice for a mining tax bill was raised. sent_at says when a webhook took it, or is null when none did.',
             ],
             'mining.theft_detected' => [
                 'publisher' => 'mining-manager',
@@ -777,6 +777,25 @@ class Topics
                 'required' => ['request_id', 'corporation_id', 'character_id'],
                 'idempotency_template' => 'blueprint.request.fulfilled:{request_id}',
                 'description' => 'A manager delivered (fulfilled) an approved blueprint request in-game.',
+            ],
+
+            // -------- Ratting Manager --------
+            // Ratting Manager keeps the state that makes each of these fire once
+            // per change, and publishes only what happens after it first could:
+            // players already quiet, and moves already on file, are not news.
+            // A quiet spell is named by its last tick, so a player who rats
+            // again and stops again is published again.
+            'ratting.gone_quiet' => [
+                'publisher' => 'ratting-manager',
+                'required' => ['corporation_id', 'main_id', 'last_tick'],
+                'idempotency_template' => 'ratting.gone_quiet:{corporation_id}:{main_id}:{last_tick}',
+                'description' => 'A player who ratted regularly for a tracked corporation has stopped, as Ratting Manager\'s Gone quiet list has it. main_id is the player\'s main, character_ids the characters that ratted, last_tick when the last of them did (EVE time). A player who left is not published here; ratting.departed covers that.',
+            ],
+            'ratting.departed' => [
+                'publisher' => 'ratting-manager',
+                'required' => ['corporation_id', 'character_id', 'left_at'],
+                'idempotency_template' => 'ratting.departed:{corporation_id}:{character_id}:{left_at}',
+                'description' => 'A character who ratted for a tracked corporation has left it. left_at is when (EVE time), exact from its corporation history when left_exact is true, otherwise when the move was first seen; next_corporation_id is where they went, main_id the player\'s main. Covers characters SeAT holds no token for.',
             ],
         ];
     }

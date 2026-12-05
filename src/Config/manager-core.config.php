@@ -206,6 +206,18 @@ return [
                 'icon' => 'fa-exchange-alt',
                 'subscription_name' => 'buyback-manager',
             ],
+            // 1.0.0 doesn't connect to Manager Core, so the Plugin Bridge
+            // explains its Standalone state instead of pointing at a setting
+            // it doesn't have (coming_soon). From 1.0.1 it registers
+            // capabilities and moves out of Standalone by itself.
+            'ratting-manager' => [
+                'name' => 'Ratting Manager',
+                'class' => 'RattingManager\RattingManagerServiceProvider',
+                'package' => 'mattfalahe/ratting-manager',
+                'icon' => 'fa-crosshairs',
+                'subscription_name' => null,
+                'coming_soon' => true,
+            ],
             // Listed only where it is installed (PluginBridge::suitePlugins()):
             // no map node or Offline row on an install without it. Keep it
             // last, so leaving it out moves no other node on the map.
@@ -249,6 +261,10 @@ return [
 
         // Rate limiting (requests per second)
         'rate_limit' => 20,
+
+        // Days of poll and sweep worker snapshots to keep. The newest per job
+        // is kept whatever its age.
+        'worker_snapshot_retention_days' => 7,
 
     ],
 
@@ -383,6 +399,7 @@ return [
             'blueprint-manager' => ['blueprint.'],
             'hr-manager' => ['hr.'],
             'seat-discord-pings' => ['pings.'],
+            'ratting-manager' => ['ratting.'],
             'manager-core' => ['manager-core.', 'mc.', 'pricing.'],
             'api' => ['api.', 'custom.'],
         ],

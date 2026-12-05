@@ -14,15 +14,15 @@ Manager Core is the optional hub that every other plugin in the ecosystem can in
 
 ---
 
-## 🎉 What's in v1.2.0: The Ecosystem Era, Unlimited Price Provider Core
+## 🎉 What's in v1.2.1: The Ecosystem Era, Wiring Check
 
-**Any plugin, any provider, any market.** A plugin can name the provider it wants an item's price from at a market, and Manager Core keeps that price for it beside the market's own, so the same item at the same market can be priced by MCPraisal, Janice, Fuzzwork and Goonpraisal at once. Those prices refresh on the 4-hour schedule and never more often than each provider allows, nothing stands in for a provider a plugin named, and no provider is asked about a place it would price at Jita 4-4 instead. Any plugin can list the markets it may offer, with what each provider can do there.
+**Manager Core watches the wiring between plugins.** A plugin announces itself with one guarded line, and Manager Core records its version, the Manager Core it needs and what it registered, in pages, scheduled commands and the queue worker. Diagnostics → Plugin Connections has a new Ecosystem section that shows it all. Three new Watchdog checks say when a plugin needs a newer Manager Core than the one installed, when one that announced itself stops doing so, and when a link between plugins breaks: a capability a plugin says it provides but never registered, a call to one that isn't there, or a queue worker still running code from before an update. A plugin release from before the handshake is never reported.
 
-A provider picked for a plugin on Pricing Preferences reads prices kept for that plugin instead of asking the provider on every read, and won't save a provider that can't price the market. The Markets page shows what each provider can do at every hub, and Add Market finds a structure, system or region by name or ID and offers only the providers that can price it. The Plugin Bridge's ecosystem simulation is drawn again, with a band for the compatible plugins from outside the suite.
+Four more Watchdog checks cover prices and ESI: a fallback provider still standing in after 8 hours, a pricing preference that can't be served, a fast poll gone quiet, and a key pool with nothing it can poll. Type Subscriptions lists the prices a plugin keeps through a provider it names, Pricing Preferences says which market and provider a plugin keeps its own prices through, Appraisal is now Test Appraisal, and Ratting Manager is listed on the Plugin Bridge. Each process start reads what the plugins register with far fewer queries, and logs it only when something changed.
 
-Disabling a hub now stops its refresh, Janice prices Rens, Dodixie and Hek at their own stations, and testing a provider on Diagnostics or picking one on an appraisal no longer changes the market's prices for every plugin.
+Backwards compatible: one new table (migration 000021), nothing in the existing tables changes, and no plugin needs updating. Full details in [CHANGELOG.MD](CHANGELOG.MD).
 
-Backwards compatible: two new tables (migrations 000019 and 000020), nothing in the existing tables changes. Full details in [CHANGELOG.MD](CHANGELOG.MD).
+v1.2.0 (The Ecosystem Era: Unlimited Price Provider Core) let any plugin read any provider's price at any market beside the market's own, made provider overrides on Pricing Preferences read kept prices, showed what each provider can do on the Markets page, and drew the ecosystem simulation again with Manager Core as the hub.
 
 v1.1.0 (The Ecosystem Era: Market Expansion) brought citadel markets read straight from the structure through ESI, a fallback provider when a market's provider fails, hub prices from each hub's station, and notifications ESI serves late still reaching the plugins.
 
@@ -33,12 +33,12 @@ v1.1.0 (The Ecosystem Era: Market Expansion) brought citadel markets read straig
 | **Pricing Orchestrator** | Per-market provider routing across 5 sources: MCPraisal (ESI: the region endpoint for hubs, the structure market endpoint for citadels), Goonpraisal, Janice, Fuzzwork, SeAT prices-core. Operators pick which upstream powers each market, and which provider stands in when it fails. Per-plugin preferences with admin override. **Per-plugin `provider_override`** lets one consumer plugin route through a different provider for the same market (e.g. Mining Manager via Janice for Jita while Structure Manager continues through Fuzzwork). **Provider variants** let a plugin read any provider's price at any market beside the market's own, stored and refreshed for it. |
 | **EventBus** | Pub/sub with idempotency dedup, visibility scoping, Discord-injection sanitization, queued or sync delivery. Topics facade for one-line publishing. |
 | **Plugin Bridge** | Capability registry. Plugins advertise functions, others discover and call them. Worker-registry snapshots for queue-worker visibility. A 6-state detection model (offline / standalone / discovered / partial / full / error) computed entirely from live runtime signals — installed class, registered capabilities, real subscription + pricing rows, recent event traffic, and outbound-publish relationships — drives the ecosystem map and Plugin Connections tab. Nothing about the connections is hardcoded; the only static config is the plugin roster and event-prefix ownership. |
-| **Appraisal System** | go-evepraisal-style parser with group/category SDE classification. Public + private appraisals with secure tokens. |
+| **Test Appraisal** | A page for checking prices by hand. go-evepraisal-style parser with group/category SDE classification. Public + private appraisals with secure tokens. |
 | **SDE Helpers** | Centralized type / group / category / icon lookups with cached results. |
 | **ESI Fast-Poll** | Shared key-holder pool for character_notifications polling. ~2 minute detection vs SeAT's native ~20-30 minute sweep. Used by Structure Manager, Mining Manager and HR Manager; any plugin can subscribe. |
 | **REST API** | Token-authenticated endpoints for external dashboards / Discord bots / spreadsheets. Per-token rate limits + append-only audit log. |
 | **Diagnostics UI** | 10-tab web dashboard: pricing, subscriptions, plugin connections, capabilities, event-bus state, API status, cache health, settings, providers, notification testing. |
-| **Watchdog** | Meta-monitoring of MC's own infrastructure. Every 5 minutes runs 5 checks (EventBus failures, price-cron freshness, ESI fast-poll pool health, provider availability, and **plugin updates available on Packagist** with a 7-day per-version cooldown so it doesn't spam — added in v1.0.1) and posts alerts directly to a Discord or Slack webhook (auto-detected from URL pattern). Deliberately decoupled from EventBus so it still works when the bus itself is down. Disabled by default; opt in at Settings → Watchdog. |
+| **Watchdog** | Meta-monitoring of MC's own infrastructure and the wiring between plugins. Every 5 minutes runs 12 checks: EventBus failures; price-cron freshness, provider availability, a fallback provider standing in for hours, and pricing preferences that can't be served; ESI fast-poll pool health, a poll that has gone quiet, and a key pool with nothing it can poll; **plugin updates available on Packagist** with a 7-day per-version cooldown; and the ecosystem: a plugin that needs a newer Manager Core, a plugin that has stopped announcing itself, and broken Plugin Bridge links. Posts alerts directly to a Discord or Slack webhook (auto-detected from URL pattern). Deliberately decoupled from EventBus so it still works when the bus itself is down. Disabled by default; opt in at Settings → Watchdog. |
 | **Citadel Markets** | 7 Goonpraisal-tracked nullsec hubs (C-J6MT, GB-6X5, UALX-3, HY-RWO, O4T-Z5, R-ARKN, GM-0K7) ship dormant on every install; enable one and click Test, no ESI token needed. Any other structure a Key Pool director can dock at is added as a market by its structure ID and read through ESI. |
 
 ### Architectural posture
@@ -95,7 +95,7 @@ Or visit **Manager Core → Diagnostics** in the SeAT sidebar.
 
 ## 🔌 Compatible plugins
 
-Status as of v1.2.0. Seven plugins are released on Packagist and integrate today. Industry Manager and Ratting Manager don't use MC yet. The Plugin Bridge's 6-state model shows each installed plugin's live wiring on the ecosystem map:
+Status as of v1.2.1. Seven plugins are released on Packagist and integrate today. Ratting Manager is released too and MC lists it; its link to MC comes with its 1.0.1. Industry Manager doesn't use MC yet. The Plugin Bridge's 6-state model shows each installed plugin's live wiring on the ecosystem map:
 
 | Plugin | Integration state | What it does with MC |
 |---|---|---|
@@ -106,6 +106,7 @@ Status as of v1.2.0. Seven plugins are released on Packagist and integrate today
 | [HR Manager](https://github.com/MattFalahe/HR-Manager) | ✅ Active | Subscribes to `mining.*`, `member.*`, `wallet.*`, `blueprint.request.*`, `structure.alert.*` and `pings.*` for the player classifier, publishes its `hr.application.*` / `hr.player.*` events, and reads Corp Wallet, Blueprint and Structure Manager capabilities (`compliance.getForCorporation` for structure compliance inside Corp Health) |
 | [Blueprint Manager](https://github.com/MattFalahe/Blueprint-Manager) | ✅ Active | Publishes `blueprint.request.*` lifecycle events (HR Manager subscribes); exposes 2 read-only capabilities |
 | [Buyback Manager](https://github.com/MattFalahe/Buyback-Manager) | ✅ Active | Prices its appraisals through PluginBridge (its own market preference, plus prices through a provider it names), publishes the `buyback.contract.*` lifecycle (HR Manager subscribes to `completed`), and reads `events.getRecentForPublisher` for its Diagnostics |
+| [Ratting Manager](https://github.com/MattFalahe/Ratting-Manager) | 🔜 Coming soon | Nothing in 1.0.0: it shows on the Plugin Bridge, the ecosystem map and Diagnostics, with update notices. From 1.0.1 it shares what each character, player and corporation ratted through PluginBridge and publishes `ratting.gone_quiet` and `ratting.departed`, which HR Manager's next release subscribes to |
 
 Plugins detect MC at boot via `class_exists(\ManagerCore\Topics::class)`. Installing or uninstalling MC never breaks any plugin — integrations come online or fall back automatically.
 
@@ -195,6 +196,18 @@ if ($bridge->hasCapability('your-plugin', 'risk.assess')) {
 }
 ```
 
+### Announce your plugin
+
+```php
+// In your service provider's boot(), outside every condition, so it runs in
+// every process. Manager Core older than 1.2.1 has no Ecosystem class.
+if (class_exists(\ManagerCore\Ecosystem::class)) {
+    \ManagerCore\Ecosystem::announce('your-plugin');
+}
+```
+
+Manager Core records your version and what you registered, and the Watchdog's plugin checks start covering your plugin. Ship an `ecosystem.json` in the package to say which Manager Core you need, and don't export-ignore it.
+
 Full developer reference inside **Manager Core → Help → Plugin Bridge / EventBus / Topics / Pricing Service**.
 
 ---
@@ -228,7 +241,7 @@ What became of each notification at each plugin (handled, queued, failed, or too
 
 ---
 
-## 📊 Database schema (20 tables)
+## 📊 Database schema (21 tables)
 
 | Table | Purpose |
 |---|---|
@@ -252,6 +265,7 @@ What became of each notification at each plugin (handled, queued, failed, or too
 | `manager_core_esi_notifications` | Polled notifications cache (cross-plugin), up to two weeks old |
 | `manager_core_esi_notification_deliveries` | What became of each notification at each plugin's handler |
 | `manager_core_pricing_preferences` | Per-plugin market + price-type preferences |
+| `manager_core_plugin_handshakes` | Each plugin that announced itself: its version, the Manager Core it needs, and when each kind of process last heard from it |
 
 ---
 

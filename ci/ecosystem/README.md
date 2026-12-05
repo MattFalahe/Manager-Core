@@ -11,6 +11,7 @@ A plugin needs two files:
 
   on:
     push:
+      branches: ['**']
     pull_request:
 
   permissions:
@@ -20,6 +21,8 @@ A plugin needs two files:
     ecosystem:
       uses: MattFalahe/manager-core/.github/workflows/ecosystem.yml@dev
   ```
+
+  `branches` keeps a release tag from running the checks again. The commit it points at was checked on its branch, and a second run only posts a skipped job for each check.
 
 - `ecosystem.json` at its root, the manifest described below.
 
@@ -40,6 +43,7 @@ A plugin that `plugins.json` does not list names its work branch in its own work
 **Source.** One job reads the code without running it:
 
 - the manifest is complete and agrees with the code: every topic it publishes, capability it calls or provides, subscription it makes and route it serves or links to is in the source, and every literal one in the source is in the manifest;
+- the manifest ships with the package: no `.gitattributes` rule export-ignores it, because Manager Core reads the installed copy to learn which Manager Core a plugin needs;
 - every Blade block closes, paired the way Blade reads directives (`\B@\w+`), so `{{ $h }}h@endif` is caught;
 - migrations added by the push are named `YYYY_MM_DD_NNNNNN_name.php`, carry the plugin's identifier, hold a named class matching the file and sort after every migration before them;
 - on a released plugin, no migration the last tag shipped, and none an earlier push put on the branch, has changed or gone;

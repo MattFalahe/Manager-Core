@@ -83,6 +83,11 @@
                 <h3 class="card-title">Create New Appraisal</h3>
             </div>
             <div class="card-body">
+                <p class="text-muted" style="font-size: 0.9rem;">
+                    <i class="fas fa-vial"></i>
+                    A page for checking Manager Core's prices by hand: paste items and see what a market and provider give for them.
+                    Plugins price through Manager Core on their own, and nothing done here changes what they read.
+                </p>
                 <form method="POST" action="{{ route('manager-core.appraisal.create') }}">
                     @csrf
 

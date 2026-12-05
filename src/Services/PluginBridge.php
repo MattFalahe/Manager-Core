@@ -91,6 +91,12 @@ class PluginBridge implements \ManagerCore\Contracts\PluginBridgeInterface
     const SELF_KEY = 'ManagerCore';
 
     /**
+     * The Standalone explanation for a plugin listed before it connects:
+     * the usual one sends the operator to a setting such a plugin lacks.
+     */
+    const COMING_SOON_REASON = 'Installed and part of the family, but this release of it doesn\'t connect to Manager Core yet, so there is nothing to switch on. A release that connects moves out of Standalone by itself.';
+
+    /**
      * Discover and register all compatible plugins
      *
      * @param bool $forceRefresh Skip cache and re-scan
@@ -160,7 +166,8 @@ class PluginBridge implements \ManagerCore\Contracts\PluginBridgeInterface
             $this->scheduleCapabilityFlush();
         }
 
-        Log::debug('[Manager Core] Plugin Bridge discovered ' . count($this->plugins) . ' plugins and '
+        \ManagerCore\Helpers\LogWhenChanged::write('debug', 'bridge_discovered', [array_keys($this->plugins), array_keys($this->externalPlugins)],
+            '[Manager Core] Plugin Bridge discovered ' . count($this->plugins) . ' plugins and '
             . count($this->externalPlugins) . ' from outside the suite');
     }
 
@@ -267,11 +274,13 @@ class PluginBridge implements \ManagerCore\Contracts\PluginBridgeInterface
                 'icon' => $pluginConfig['icon'] ?? 'fa-puzzle-piece',
                 'installed' => $installed,
                 'state' => $state,
-                'state_reason' => $this->describePluginState(
-                    $state, $pricingSubCount, $eventSubCount, $esiHandlerCount,
-                    $publishedRecently, $capabilityCount, $liveTraffic,
-                    $errorCount, $openCircuitCount, $outboundConsumerCount
-                ),
+                'state_reason' => $state === 'standalone' && !empty($pluginConfig['coming_soon'])
+                    ? self::COMING_SOON_REASON
+                    : $this->describePluginState(
+                        $state, $pricingSubCount, $eventSubCount, $esiHandlerCount,
+                        $publishedRecently, $capabilityCount, $liveTraffic,
+                        $errorCount, $openCircuitCount, $outboundConsumerCount
+                    ),
                 'status' => $status,   // legacy 3+1 value — DiagnosticController + getStatistics still read this
                 'subscription_count' => $pricingSubCount,                  // legacy field name kept for back-compat
                 'integration' => [

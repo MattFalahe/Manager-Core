@@ -324,6 +324,11 @@ Route::group([
             'uses' => 'DiagnosticController@capabilitiesOverview',
         ]);
 
+        Route::get('/ecosystem-health', [
+            'as'   => 'manager-core.diagnostic.ecosystem-health',
+            'uses' => 'DiagnosticController@ecosystemHealth',
+        ]);
+
         Route::post('/test-event', [
             'as'   => 'manager-core.diagnostic.test-event',
             'uses' => 'DiagnosticController@testEventPublish',

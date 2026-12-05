@@ -4,6 +4,45 @@ All notable changes to Manager Core are documented here. Format follows [Keep a 
 
 ---
 
+## [1.2.1] - The Ecosystem Era: Wiring Check
+
+Manager Core watches the wiring between plugins: which Manager Core each one needs, which ones have stopped talking, and which links between them are broken.
+
+**Backwards compatible.** One new table (migration 000021), and nothing in the existing tables changes. No plugin needs updating, and nothing a plugin does today changes. A plugin release from before the handshake is never reported by the new plugin checks: each plugin comes under them with its first release that ships an `ecosystem.json` and announces itself.
+
+### 🤝 Plugins and Manager Core
+
+- **A plugin that needs a newer Manager Core is reported.** A plugin release that ships an `ecosystem.json` names the oldest Manager Core it works with there, and the new Watchdog check `plugin_needs_newer_core` compares it with the one installed. No plugin requires Manager Core in Composer, so nothing caught this before, least of all on a manual install where one plugin is updated and the rest stay pinned. A release that ships no `ecosystem.json` is never reported.
+- **The handshake.** A plugin announces itself with one guarded line, `\ManagerCore\Ecosystem::announce('plugin-key')`, and Manager Core records its version, the Manager Core it needs and what it registered, in pages, scheduled commands and the queue worker. `plugin_quiet` says when a plugin that announced itself stops doing so with the same version still installed, and says once when it is no longer installed.
+- **Broken links between plugins are reported.** `bridge_link_broken` says when a plugin did not register a capability its manifest says it provides, when a plugin calls a capability the installed plugin it names (or Manager Core) does not have, and when the queue worker lacks capabilities the rest of SeAT has because it still runs code from before an update. Only a plugin that announces itself is checked, as the one at fault or as the caller. Manager Core reads the worker's view from inside the worker, for every plugin, with no change in any of them.
+- **Diagnostics > Plugin Connections has an Ecosystem section**: each installed plugin's version, the Manager Core it needs, when each kind of process last heard from it, what the queue worker has loaded, and every broken link.
+- **Ratting Manager is listed.** It shows on the Plugin Bridge, both ecosystem maps, Diagnostics and Help's plugin list, and gets update notices like the rest of the family. Its 1.0.0 doesn't connect to Manager Core, so it reads as Standalone and says why. From 1.0.1 it shares its ratting figures through the Plugin Bridge and publishes when a regular ratter goes quiet or a ratter leaves, and the Help map draws its link to HR Manager.
+
+### 💹 Prices
+
+- **Appraisal is now Test Appraisal**, with a line saying the page is for checking prices by hand and changes nothing a plugin reads.
+
+### 🛡️ Watchdog
+
+- **Four more checks for prices and ESI.** `price_fallback_persisting` when a market's own provider has stored nothing for 8 hours while the fallback keeps answering; `pricing_preference_unserved` when a plugin's pricing preference points at a market that is off or gone, or an override that can't price it; `esi_fast_poll_quiet` when the fast-poll stops reporting in; `esi_key_pool_unusable` when the key pool has nothing it can poll, in the cases the failure-ratio check leaves alone. Each has its own toggle in Settings and its own sample in Diagnostics, like the rest.
+- **A notice is blue.** An alert that is information rather than a fault, such as a plugin no longer installed, no longer shows in the warning colour.
+
+### 🔌 New for plugins
+
+- **`\ManagerCore\Ecosystem::announce()`**, above. Guard it with `class_exists(\ManagerCore\Ecosystem::class)`, so it does nothing beside an older Manager Core.
+- **Two Ratting Manager topics.** `ratting.gone_quiet` needs `corporation_id`, `main_id` and `last_tick`; `ratting.departed` needs `corporation_id`, `character_id` and `left_at`. Both are published only by Ratting Manager.
+- **`ecosystem.json` ships with the package.** Manager Core reads each installed plugin's copy, so the ecosystem checks now fail a plugin whose `.gitattributes` leaves it out. Manager Core's own did, and no longer does.
+
+### 🐛 Fixes
+
+- **The ESI worker snapshots were never cleaned up**, and grew by about 1,100 rows a day. `manager-core:cleanup-events` keeps 7 days of them now, and always the newest for each job.
+- **Type Subscriptions never showed prices kept through a named provider.** A plugin that names its own provider, as Buyback Manager does for each corporation, keeps its items that way, and the page listed only the market's own. Each market now lists every plugin once for each provider it reads through, marked as the market's own price or "Through Janice" and so on, with when each item's price was last fetched.
+- **Pricing Preferences made a plugin's own provider look ignored.** Its provider column is an admin's override, so a plugin that picked a provider itself still read "Use market's provider". The row now says which market and provider the plugin keeps prices through, and for how many items.
+- **Every process start repeated the same registration work.** SeAT starts a process for every request, every scheduled command and every new queue worker, and each start re-registered every plugin's price types and event subscriptions one row at a time: about 40 reads and 6 identical log lines from Manager Core alone, dozens of times a minute. Now each plugin's price types at a market take one read, its event subscriptions one read for the whole start, and nothing is written or logged unless something changed. The lines about what was registered are written when it changes, and once a day besides.
+- **Help's JavaScript example ran instead of showing.** The Formatting section printed its sample code as live HTML, so every visit to Help loaded a script that does not exist and logged an error in the browser console. It shows as text now.
+
+---
+
 ## [1.2.0] - The Ecosystem Era: Unlimited Price Provider Core
 
 *1 December 2026.* Any plugin can read any provider's price at any market, side by side with the market's own.
