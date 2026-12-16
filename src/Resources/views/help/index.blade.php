@@ -215,6 +215,75 @@
         margin-bottom: 0;
     }
 
+    /* Features that need another plugin: green while one is here, yellow
+       while none is. A yellow box pulses a few times as it comes into view
+       and then stays marked, so it is noticed without blinking beside the
+       text being read. */
+    .help-card h4.eco-heading {
+        margin-top: 30px;
+    }
+    .feature-item.eco-box {
+        position: relative;
+        overflow: hidden;
+    }
+    .feature-item.eco-hub {
+        grid-column: 1 / -1;
+    }
+    .feature-item.eco-on {
+        border-color: rgba(28, 200, 138, 0.55);
+    }
+    .feature-item.eco-yellow {
+        border: 2px solid #ffc107;
+        background: rgba(255, 193, 7, 0.1);
+    }
+    .feature-item.eco-yellow > i {
+        color: #fbbf24;
+    }
+    /* The tint darkens the box enough that the usual grey falls below
+       readable contrast. */
+    .feature-item.eco-yellow h5 {
+        color: #f9fafb !important;
+    }
+    .feature-item.eco-yellow p {
+        color: #f3f4f6 !important;
+    }
+    .feature-item.eco-box p + p {
+        margin-top: 8px;
+    }
+    .eco-banner {
+        display: block;
+        margin: -15px -15px 12px;
+        padding: 5px 15px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        background: #ffc107;
+        color: #1f2937 !important;
+    }
+    .feature-item p.eco-note {
+        font-weight: 600;
+        margin-top: 10px;
+    }
+    /* Two classes, so it wins over Bootstrap's .badge, which keeps a tag on
+       one line and lets the box cut it off. */
+    .feature-item .eco-tag {
+        display: inline-block;
+        max-width: 100%;
+        margin-top: 10px;
+        white-space: normal;
+        text-align: left;
+        line-height: 1.4;
+    }
+    .eco-yellow.eco-pulsing {
+        animation: eco-pulse-yellow 1.6s ease-out 3;
+    }
+    @keyframes eco-pulse-yellow {
+        0% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.75); }
+        70% { box-shadow: 0 0 0 12px rgba(255, 193, 7, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); }
+    }
+
     /* Red banner used by the "A note from the author" section that warns
        operators about MC's cross-plugin impact + recommended access model.
        Stronger visual treatment than the canonical .warning-box (yellow)
@@ -592,6 +661,10 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     </h4>
                     {!! trans('manager-core::help.recent_changes_body') !!}
                     <details>
+                        <summary>{{ trans('manager-core::help.recent_changes_121_summary') }}</summary>
+                        {!! trans('manager-core::help.recent_changes_121_body') !!}
+                    </details>
+                    <details>
                         <summary>{{ trans('manager-core::help.recent_changes_120_summary') }}</summary>
                         {!! trans('manager-core::help.recent_changes_120_body') !!}
                     </details>
@@ -653,6 +726,8 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                             <p>{{ trans('manager-core::help.feature_automated_desc') }}</p>
                         </div>
                     </div>
+
+                    @include('manager-core::partials._ecosystem_features')
                 </div>
 
                 {{-- Quick Action Links (in-app navigation) --}}
@@ -760,7 +835,6 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                             'url' => 'https://github.com/MattFalahe/Ratting-Manager',
                             'text' => 'Who rats, where, when, how much they earn and what they kill, for each member and for the whole corporation, with Discord alerts and reports.',
                             'here' => 'From 1.0.1, what each character, player and corporation ratted through the Plugin Bridge, and an event when a regular ratter goes quiet or a ratter leaves a tracked corporation. 1.0.0 works on its own.',
-                            'new' => true,
                         ],
                         'market-manager' => [
                             'url' => null,
@@ -962,7 +1036,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     <h4>{{ trans('manager-core::help.compatible_plugins_title') }}</h4>
                     <p>{!! trans('manager-core::help.compatible_plugins_desc') !!}</p>
 
-                    <h4>{{ trans('manager-core::help.handshake_title') }} {!! $newBadge !!}</h4>
+                    <h4>{{ trans('manager-core::help.handshake_title') }}</h4>
                     <p>{!! trans('manager-core::help.handshake_intro') !!}</p>
                     <pre><code>{{ trans('manager-core::help.handshake_code') }}</code></pre>
                     <p>{!! trans('manager-core::help.handshake_details') !!}</p>
@@ -1070,7 +1144,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
 
                     <h4>{{ trans('manager-core::help.topics_registry_title') }}</h4>
                     <p>{!! trans('manager-core::help.topics_registry_intro') !!}</p>
-                    {!! trans('manager-core::help.topics_registry_list') !!}
+                    {!! trans('manager-core::help.topics_registry_list', ['new' => $newBadge]) !!}
                     <div class="info-box">
                         <i class="fas fa-info-circle"></i>
                         <div><strong>Note:</strong> {!! trans('manager-core::help.topics_registry_note') !!}</div>
@@ -1183,7 +1257,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     @endcan
 
                     <h4>{{ trans('manager-core::help.watchdog_checks_title') }}</h4>
-                    {!! trans('manager-core::help.watchdog_checks_body', ['new' => $newBadge]) !!}
+                    {!! trans('manager-core::help.watchdog_checks_body') !!}
 
                     <h4>{{ trans('manager-core::help.watchdog_dedup_title') }}</h4>
                     <p>{!! trans('manager-core::help.watchdog_dedup_body') !!}</p>
@@ -1419,6 +1493,27 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
             history.replaceState(null, '', '#' + section);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
+
+        $('.help-content').on('click', 'a[data-goto]', function(e) {
+            e.preventDefault();
+            $('.help-nav .nav-link[data-section="' + $(this).data('goto') + '"]').click();
+        });
+
+        // A section is hidden until it is picked, so each yellow box waits
+        // until it can be seen before it pulses.
+        if ('IntersectionObserver' in window) {
+            const pulse = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('eco-pulsing');
+                        pulse.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.5 });
+            document.querySelectorAll('.eco-pulse').forEach(function(el) {
+                pulse.observe(el);
+            });
+        }
 
         // FAQ accordion (canonical pattern: toggles .open on .faq-item parent)
         $('.faq-question').on('click', function() {

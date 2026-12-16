@@ -318,6 +318,15 @@ class Topics
                 'idempotency_template' => 'alert.fuel_recovered:{structure_id}',
                 'description' => 'Upwell structure fuel was refilled past the critical threshold.',
             ],
+            // A structure changed hands, ours to theirs or theirs to ours.
+            // Every director of both corporations gets a copy of EVE's
+            // notification, so the key is the structure and the moment.
+            'structure.alert.transferred' => [
+                'publisher' => 'structure-manager',
+                'required' => ['structure_id', 'transferred_at'],
+                'idempotency_template' => 'alert.transferred:{structure_id}:{transferred_at}',
+                'description' => 'Upwell structure was transferred to another corporation (old and new owner, and when).',
+            ],
 
             // 2026-05-12: tactical-planning event types for the Discord Pings
             // calendar integration. Pings subscribes to these to populate its

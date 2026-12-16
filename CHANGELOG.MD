@@ -4,6 +4,26 @@ All notable changes to Manager Core are documented here. Format follows [Keep a 
 
 ---
 
+## [1.2.2] - The Ecosystem Era: Changing Hands
+
+*16 December 2026.* Manager Core lists the event Structure Manager sends when a structure changes hands, and Help shows which of its features come alive with another plugin.
+
+**Backwards compatible.** No migration, no config change, and nothing a plugin does today changes. Structure Manager 2.0.5 names 1.2.2 as the oldest Manager Core it works with, so update Manager Core first. On 1.2.1 its transfer events still reach their subscribers, but the Topic Matrix doesn't list them and the Watchdog's `plugin_needs_newer_core` reports Structure Manager.
+
+### 📡 Topics
+
+- **`structure.alert.transferred` is registered.** Structure Manager sends it from 2.0.5 when a structure changes hands, with the old and new owner and the moment of the transfer. It publishes through the EventBus, which delivered the event before it was registered too. Registered, it shows in the Topic Matrix on Diagnostics and in Help's topic registry, and `Topics::publish()` accepts it with `structure_id` and `transferred_at`. One event goes out per structure and moment, however many directors got EVE's notification. Mining Manager already hears it through its `structure.alert.*` subscription, and its next release closes the extractions on a refinery that left and taxes the mining done there up to the transfer.
+
+### 📖 Help
+
+- **Key Features shows what works with other plugins**, each in a box of its own, as the other plugins in the suite do. The Manager Core box names the plugins of the family this server has. Alerts within minutes lists the plugins registered for the ESI Key Pool's notifications, and One price for the whole suite lists those that price through Manager Core's markets. A box turns yellow while none of its plugins is installed. Manager Core needs none of them, so no box is ever red.
+
+### 🧪 Tests
+
+- **The tests install Carbon 2 again.** Composer now refuses Carbon 2 over two advisories, both about calls Manager Core never makes. The test install allows those two, and a new test fails if Manager Core ever starts making one of those calls.
+
+---
+
 ## [1.2.1] - The Ecosystem Era: Wiring Check
 
 *5 December 2026.* Manager Core watches the wiring between plugins: which Manager Core each one needs, which ones have stopped talking, and which links between them are broken.
