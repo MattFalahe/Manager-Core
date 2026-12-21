@@ -13,6 +13,8 @@ use ManagerCore\Models\TypeSubscription;
 use ManagerCore\Services\PriceProviders\FuzzworkPriceProvider;
 use ManagerCore\Services\PriceProviders\GoonpraisalPriceProvider;
 use ManagerCore\Services\PriceProviders\JanicePriceProvider;
+use ManagerCore\Services\PriceProviders\SeatPriceChoice;
+use ManagerCore\Services\PriceProviders\SeatPriceInstances;
 /**
  * PricingService - Central pricing service for all plugins
  *
@@ -440,6 +442,18 @@ class PricingService implements \ManagerCore\Contracts\PricingServiceInterface
         return self::STRATEGY_PROVIDERS[strtolower(trim((string) $strategy))] ?? null;
     }
 
+    /** What a provider key is called, naming the seat-prices providers behind a SeAT choice. */
+    public static function providerLabel(string $provider): string
+    {
+        if (isset(self::PROVIDER_LABELS[$provider])) {
+            return self::PROVIDER_LABELS[$provider];
+        }
+
+        $seat = SeatPriceChoice::fromKey($provider);
+
+        return $seat !== null ? SeatPriceInstances::label($seat) : ucfirst($provider);
+    }
+
     /**
      * An override provider's prices asked for now and kept nowhere: for a
      * market Manager Core has no row for, and while the variant tables can't
@@ -574,7 +588,7 @@ class PricingService implements \ManagerCore\Contracts\PricingServiceInterface
     protected function fetchWithFallback(string $providerKey, string $market, array $typeIds, bool $persist): array
     {
         $provider = $this->getPriceProvider($providerKey);
-        $label = self::PROVIDER_LABELS[$providerKey] ?? $provider->getName();
+        $label = self::providerLabel($providerKey);
 
         $freshIds = null;
 
@@ -715,7 +729,7 @@ class PricingService implements \ManagerCore\Contracts\PricingServiceInterface
                 'name' => (string) ($row['name'] ?? $key),
                 'market_type' => (string) ($row['market_type'] ?? Market::TYPE_HUB),
                 'provider' => $provider,
-                'provider_label' => self::PROVIDER_LABELS[$provider] ?? ucfirst($provider),
+                'provider_label' => self::providerLabel($provider),
                 'is_enabled' => (bool) ($row['is_enabled'] ?? true),
                 'last_refresh_at' => $refreshedAt instanceof \DateTimeInterface
                     ? $refreshedAt->format(\DateTimeInterface::ATOM)
@@ -747,6 +761,12 @@ class PricingService implements \ManagerCore\Contracts\PricingServiceInterface
     {
         $slug = trim((string) $slug);
 
+        // The providers picked carry a market of their own, which whoever
+        // picked them was shown, so there is no place here to get wrong.
+        if (SeatPriceChoice::fromKey($provider) !== null) {
+            return null;
+        }
+
         switch ($provider) {
             case 'esi':
                 return null;
@@ -769,7 +789,7 @@ class PricingService implements \ManagerCore\Contracts\PricingServiceInterface
                     : 'Goonpraisal has no market by this name.';
 
             case 'seat':
-                return 'A SeAT price provider gives one price for every place, not this market\'s own.';
+                return 'SeAT\'s price providers price the place each was set up for, whatever the market. Pick them for a plugin on Pricing Preferences instead.';
 
             default:
                 return "Manager Core has no provider called '{$provider}'.";
@@ -2137,7 +2157,9 @@ class PricingService implements \ManagerCore\Contracts\PricingServiceInterface
      *   - 'janice'        — Janice appraisal service (requires API key)
      *   - 'fuzzwork'      — Fuzzwork community market aggregator
      *   - 'goonpraisal'   — Goonpraisal appraisal service (no auth, public)
-     *   - 'seat'          — SeAT prices-core plugin chain
+     *   - 'seat'          — the seat-prices providers picked in Settings
+     *   - 'seat:9+8'      — the seat-prices providers picked for a plugin,
+     *                       sell then buy (SeatPriceChoice)
      *
      * @param string|null $override When supplied, uses this provider regardless
      *                              of any per-market routing. Lets per-appraisal
@@ -2160,6 +2182,11 @@ class PricingService implements \ManagerCore\Contracts\PricingServiceInterface
         // updatePrices() actually consults. This fail-safe only fires if
         // somehow no per-market provider AND no override is available.
         $provider = $override ?? 'fuzzwork';
+
+        $seat = SeatPriceChoice::fromKey($provider);
+        if ($seat !== null) {
+            return new \ManagerCore\Services\PriceProviders\SeatPriceProvider($seat);
+        }
 
         switch ($provider) {
             case 'janice':

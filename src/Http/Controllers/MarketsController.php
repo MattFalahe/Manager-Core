@@ -12,6 +12,8 @@ use ManagerCore\Services\ESI\MarketDataService;
 use ManagerCore\Services\MarketPlaces;
 use ManagerCore\Services\PriceProviders\FuzzworkPriceProvider;
 use ManagerCore\Services\PriceProviders\JanicePriceProvider;
+use ManagerCore\Services\PriceProviders\SeatPriceChoice;
+use ManagerCore\Services\PriceProviders\SeatPriceInstances;
 use ManagerCore\Services\PricingService;
 use Seat\Web\Http\Controllers\Controller;
 
@@ -377,12 +379,16 @@ class MarketsController extends Controller
      */
     protected function validateMarket(Request $request, ?Market $existing = null): array
     {
+        // SeAT's providers price the place each was set up for, so they are
+        // picked per plugin. A market set to SeAT before that can stay on it.
+        $providers = $existing?->provider === 'seat' ? self::VALID_PROVIDERS : array_diff(self::VALID_PROVIDERS, ['seat']);
+
         $rules = [
             'name'           => 'required|string|max:255',
             'key'            => 'nullable|string|max:' . Market::KEY_MAX_LENGTH . '|regex:/^[a-z0-9-_]+$/',
             'market_type'    => 'required|in:hub,citadel',
             'is_enabled'     => 'nullable|boolean',
-            'provider'       => ['required', 'string', 'in:' . implode(',', self::VALID_PROVIDERS)],
+            'provider'       => ['required', 'string', 'in:' . implode(',', $providers)],
             'provider_slug'  => 'nullable|string|max:64',
             // Filled from the structure when left blank; checked after that.
             'region_id'      => 'nullable|integer|min:1',
@@ -553,7 +559,7 @@ class MarketsController extends Controller
                 ->get(['plugin_key', 'market', 'provider_override']);
 
             foreach ($overrides as $row) {
-                $readers[$row->market][strtolower(trim($row->provider_override))][] = self::pluginName($row->plugin_key);
+                $readers[$row->market][self::chipFor($row->provider_override)][] = self::pluginName($row->plugin_key);
             }
 
             $variants = DB::table('manager_core_variant_subscriptions')
@@ -562,13 +568,19 @@ class MarketsController extends Controller
                 ->get();
 
             foreach ($variants as $row) {
-                $readers[$row->market][strtolower(trim($row->provider))][] = self::pluginName($row->plugin_name);
+                $readers[$row->market][self::chipFor($row->provider)][] = self::pluginName($row->plugin_name);
             }
         } catch (\Throwable $e) {
             Log::warning('[Manager Core] Markets: could not read which plugins name a provider: ' . $e->getMessage());
         }
 
         return $readers;
+    }
+
+    /** The provider whose chip counts a reader: every SeAT choice counts on SeAT's. */
+    protected static function chipFor(string $provider): string
+    {
+        return SeatPriceChoice::fromKey($provider) !== null ? 'seat' : strtolower(trim($provider));
     }
 
     protected static function pluginName(string $key): string
@@ -626,7 +638,7 @@ class MarketsController extends Controller
             'esi' => 'Read straight from the structure through the ESI Key Pool, as a director who can dock there with the esi-markets.structure_markets.v1 scope.',
             'janice' => 'Priced by Janice at the trade hub each one\'s slug names.',
             'fuzzwork' => 'Fuzzwork prices only the five trade hubs, so it prices these at Jita 4-4. Edit each one to a provider that prices its place.',
-            'seat' => 'A SeAT price provider gives one price for every place, not the market\'s own.',
+            'seat' => 'Priced by the providers picked in Settings, each for the place it was set up for in seat-prices.',
         ];
 
         $byProvider = $citadels->groupBy(fn (Market $market) => (string) $market->provider);
@@ -660,7 +672,7 @@ class MarketsController extends Controller
     {
         $own = $markets->where('is_enabled', true)->countBy(fn (Market $market) => (string) $market->provider);
         $janice = $places->available('janice');
-        $seat = $places->available('seat');
+        $seat = count(SeatPriceInstances::all());
 
         $tiles = [
             'esi' => [
@@ -688,10 +700,10 @@ class MarketsController extends Controller
                 'link' => null,
             ],
             'seat' => [
-                'covers' => 'One price for every place, from SeAT\'s own price provider.',
-                'state' => $seat ? 'ok' : 'no',
-                'status' => $seat ? 'Installed' : 'Not installed',
-                'link' => null,
+                'covers' => 'The providers set up in seat-prices. Picked per plugin, not per market.',
+                'state' => $seat > 0 ? 'ok' : (SeatPriceInstances::installed() ? 'setup' : 'no'),
+                'status' => $seat > 0 ? $seat . ($seat === 1 ? ' provider' : ' providers') . ' to pick from' : (SeatPriceInstances::installed() ? 'No providers set up' : 'Not installed'),
+                'link' => $seat > 0 ? route('manager-core.pricing-preferences.index') : null,
             ],
         ];
 

@@ -41,6 +41,20 @@ final class Seat
         return \Composer\InstalledVersions::getPrettyVersion('mattfalahe/manager-core');
     }
 
+    /** @return array<string, string> every column and index in a database => its definition */
+    public static function schema($db, string $database): array
+    {
+        $out = [];
+        foreach ($db->select('SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ?', [$database]) as $row) {
+            $out["column {$row->t}.{$row->c}"] = "{$row->ty} " . ($row->n === 'YES' ? 'null' : 'not null') . ' default ' . var_export($row->d, true);
+        }
+        foreach ($db->select('SELECT TABLE_NAME t, INDEX_NAME i, NON_UNIQUE u, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) cols FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? GROUP BY TABLE_NAME, INDEX_NAME, NON_UNIQUE', [$database]) as $row) {
+            $out["index {$row->t}.{$row->i}"] = ($row->u ? 'index' : 'unique') . " ({$row->cols})";
+        }
+
+        return $out;
+    }
+
     /** @return string[] tables the plugin's migrations create */
     public static function pluginTables(Plugin $p): array
     {
@@ -177,6 +191,9 @@ final class RuntimeCheck
                 $r->error('mc-contract', 'ecosystem.json', null, "Manager Core registers topic $topic for publisher '" . ($entry['publisher'] ?? '?') . "', not '$key'.");
             }
         }
+
+        // The fields each topic requires, from this Manager Core's own list.
+        TopicFieldsCheck::inspect($p, $r, [\ManagerCore\Topics::class, 'describe'], $label);
 
         // Manager Core capabilities it calls.
         $mcCaps = $bridge->registeredCapabilityNames(\ManagerCore\Services\PluginBridge::SELF_KEY)[\ManagerCore\Services\PluginBridge::SELF_KEY] ?? [];
@@ -343,15 +360,6 @@ final class RerunCheck
     /** @return array<string, string> column and index => definition */
     private function schema($db): array
     {
-        $schema = $db->getDatabaseName();
-        $out = [];
-        foreach ($db->select('SELECT TABLE_NAME t, COLUMN_NAME c, COLUMN_TYPE ty, IS_NULLABLE n, COLUMN_DEFAULT d FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ?', [$schema]) as $row) {
-            $out["column {$row->t}.{$row->c}"] = "{$row->ty} " . ($row->n === 'YES' ? 'null' : 'not null') . ' default ' . var_export($row->d, true);
-        }
-        foreach ($db->select('SELECT TABLE_NAME t, INDEX_NAME i, NON_UNIQUE u, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) cols FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? GROUP BY TABLE_NAME, INDEX_NAME, NON_UNIQUE', [$schema]) as $row) {
-            $out["index {$row->t}.{$row->i}"] = ($row->u ? 'index' : 'unique') . " ({$row->cols})";
-        }
-
-        return $out;
+        return Seat::schema($db, $db->getDatabaseName());
     }
 }

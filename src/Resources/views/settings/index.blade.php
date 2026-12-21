@@ -201,9 +201,12 @@
                         <span class="mc-status-pill mc-status-pill-info">default</span>
                     @endif
                 </p>
-                <p class="mb-0"><strong>SeAT chain:</strong>
-                    @if(!empty($settings['seat_price_provider']))
-                        <span class="mc-status-pill mc-status-pill-success">{{ $settings['seat_price_provider'] }}</span>
+                @php
+                    $seatProblem = $seatChoice !== null ? \ManagerCore\Services\PriceProviders\SeatPriceInstances::problemWith($seatChoice) : null;
+                @endphp
+                <p class="mb-0"><strong>SeAT prices:</strong>
+                    @if($seatChoice !== null)
+                        <span class="mc-status-pill {{ $seatProblem === null ? 'mc-status-pill-success' : 'mc-status-pill-warning' }}">{{ \ManagerCore\Services\PriceProviders\SeatPriceInstances::label($seatChoice) }}</span>
                     @else
                         <span class="mc-status-pill mc-status-pill-info">none</span>
                     @endif
@@ -251,8 +254,8 @@
                         <div class="tab-description">
                             <p>
                                 <i class="fas fa-info-circle"></i>
-                                <strong>What this tab does:</strong> Per-provider credentials (Janice API key, Goonpraisal contact email, SeAT sub-provider chain) for any provider you might route a market through, and the provider that stands in when one fails. Cache TTL and default market for plugins that haven't declared a preference also live here.
-                                <strong>When to use:</strong> first-install setup, or whenever you add a market that routes through Janice or SeAT (both need credentials before MC can use them).
+                                <strong>What this tab does:</strong> Per-provider credentials (Janice API key, Goonpraisal contact email) for any provider you might route a market through, SeAT's price providers for Test Appraisal, and the provider that stands in when one fails. Cache TTL and default market for plugins that haven't declared a preference also live here.
+                                <strong>When to use:</strong> first-install setup, or whenever you add a market that routes through Janice (it needs a key before MC can use it).
                                 <strong>Heads up:</strong> there is no "global default provider" anymore. Resolution is per-appraisal override (on the Appraisal form) → per-market provider (on the <a href="{{ route('manager-core.markets.index') }}">Markets page</a>) → hard-coded Fuzzwork fail-safe. Configure credentials below, then assign providers per market on the Markets page.
                             </p>
                         </div>
@@ -298,30 +301,47 @@
                             @enderror
                         </div>
 
+                        @php
+                            $seatSell = (int) old('seat_price_sell', $seatChoice?->sellId);
+                            $seatBuy = (int) old('seat_price_buy', $seatChoice !== null && !$seatChoice->isSingle() ? $seatChoice->buyId : null);
+                        @endphp
                         <div class="form-group">
-                            <label for="seat_price_provider">SeAT Price Provider</label>
-                            <select class="form-control @error('seat_price_provider') is-invalid @enderror"
-                                    id="seat_price_provider" name="seat_price_provider">
-                                <option value="">Use SeAT Default Provider</option>
-                                @if(count($availableProviders) > 0)
-                                    @foreach($availableProviders as $provider)
-                                    <option value="{{ $provider }}" {{ old('seat_price_provider', $settings['seat_price_provider'] ?? '') == $provider ? 'selected' : '' }}>
-                                        {{ ucfirst($provider) }}
-                                    </option>
-                                    @endforeach
-                                @else
-                                    <option value="" disabled>No providers found — install a seat-prices-core sub-provider</option>
-                                @endif
-                            </select>
+                            <label for="seat_price_sell">SeAT Price Provider</label>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <select class="form-control @error('seat_price_sell') is-invalid @enderror"
+                                            id="seat_price_sell" name="seat_price_sell" {{ empty($seatProviders) ? 'disabled' : '' }}>
+                                        <option value="">{{ !$seatInstalled ? 'seat-prices is not installed' : (empty($seatProviders) ? 'No providers set up in seat-prices' : 'None') }}</option>
+                                        @foreach($seatProviders as $seatProvider)
+                                            <option value="{{ $seatProvider['id'] }}" {{ $seatSell === $seatProvider['id'] ? 'selected' : '' }}>{{ $seatProvider['name'] }} ({{ $seatProvider['description'] }})</option>
+                                        @endforeach
+                                    </select>
+                                    <small class="form-text text-muted">Sell prices from</small>
+                                    @error('seat_price_sell')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                                <div class="col-md-6">
+                                    <select class="form-control @error('seat_price_buy') is-invalid @enderror"
+                                            id="seat_price_buy" name="seat_price_buy" aria-label="SeAT buy prices from" {{ empty($seatProviders) ? 'disabled' : '' }}>
+                                        <option value="">Same price as sell</option>
+                                        @foreach($seatProviders as $seatProvider)
+                                            <option value="{{ $seatProvider['id'] }}" {{ $seatBuy === $seatProvider['id'] ? 'selected' : '' }}>{{ $seatProvider['name'] }} ({{ $seatProvider['description'] }})</option>
+                                        @endforeach
+                                    </select>
+                                    <small class="form-text text-muted">Buy prices from</small>
+                                    @error('seat_price_buy')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+                            @if($seatProblem !== null)
+                                <small class="form-text text-warning"><i class="fas fa-exclamation-triangle"></i> {{ ucfirst($seatProblem) }}. Pick again, or leave it on None.</small>
+                            @endif
                             <small class="form-text text-muted">
-                                Used when any market sets provider=seat. Pick which seat-prices-core sub-provider to chain to.
-                                @if(count($availableProviders) == 0)
-                                    <br><strong class="text-warning">No SeAT prices-core sub-providers detected.</strong> Install e.g. <code>seat-prices-fuzzwork</code> if you want the SeAT chain.
-                                @endif
+                                The providers set up in seat-prices. Used by Test Appraisal, the price test on Diagnostics and any market already set to SeAT. Each gives one price for the market named beside it, so pick one for sell and one for buy, or leave buy on the sell price.
+                                To have a plugin read SeAT's prices, pick them for it on <a href="{{ route('manager-core.pricing-preferences.index') }}">Pricing Preferences</a>. They never stand in when another provider fails.
                             </small>
-                            @error('seat_price_provider')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
                         </div>
 
                         <h5 class="mt-4 mb-3 text-muted" style="font-size: 1rem;">When a provider fails</h5>

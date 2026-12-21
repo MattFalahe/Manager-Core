@@ -22,6 +22,7 @@ class StructureManagerTopicsTest extends TestCase
         'structure.alert.entosis_in_progress',
         'structure.alert.fuel_critical',
         'structure.alert.fuel_recovered',
+        'structure.alert.transferred',
         'structure.doctrine.changed',
         'structure_manager.timer.created',
         'structure_manager.timer.updated',

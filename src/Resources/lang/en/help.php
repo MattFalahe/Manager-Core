@@ -22,7 +22,7 @@ return [
 
     // Marks what the latest release adds. Each release moves it to its own
     // features, so the version changes here only.
-    'new_badge' => 'NEW in v1.2.1',
+    'new_badge' => 'NEW in v1.2.2',
 
     // Plugin Information
     'plugin_info_title' => 'Plugin Information',
@@ -35,6 +35,11 @@ return [
     'report_issues' => 'Report Issues',
     'readme' => 'README',
     'navigation' => 'Navigation',
+    'partner_title' => 'Support my work',
+    'partner_desc' => 'I\'m an EVE Online Partner. Manager Core is free and stays free, but if you want to support my work on it and the other plugins, enter my creator code at checkout when you buy something in the <a href="https://store.eveonline.com/" target="_blank" rel="noopener">EVE Online store</a>. It costs you nothing extra.',
+    'partner_copy' => 'Copy',
+    'partner_copied' => 'Copied',
+    'partner_case' => 'Capitals or not, either works.',
     'support_the_project' => 'Support the Project',
     'support_star' => 'Star the GitHub repository',
     'support_issues' => 'Report bugs and issues',
@@ -133,9 +138,9 @@ return [
                 <td style="padding:6px 10px;">None</td>
             </tr>
             <tr>
-                <td style="padding:6px 10px;"><strong>SeAT Provider</strong></td>
-                <td style="padding:6px 10px;">Whatever <code>seat-prices-core</code> sub-provider you install</td>
-                <td style="padding:6px 10px;">Depends on chained provider</td>
+                <td style="padding:6px 10px;"><strong>SeAT price provider</strong></td>
+                <td style="padding:6px 10px;">The providers you set up in <code>seat-prices</code>, each for the market and side it was set up with. Picked for a plugin on Pricing Preferences, not for a market</td>
+                <td style="padding:6px 10px;">Whatever the provider itself needs, set in seat-prices</td>
             </tr>
         </tbody>
     </table>',
@@ -237,6 +242,13 @@ return [
     <p><strong>Kept and refreshed with the market.</strong> MC keeps the override provider\'s prices for the plugin, apart from the market\'s own, and refreshes them every 4 hours with the rest. A read asks the provider only for an item with no kept price, or one older than 8 hours (two missed refreshes), and an item the provider answers with no price is asked for again 15 minutes later at the soonest. Saving an override asks once for the items the plugin already subscribes to at that market, so its first reads find them. Changing the row or resetting it stops keeping prices for the plugin through the old provider.</p>
     <p><strong>Only a provider that can price the market.</strong> Pricing Preferences won\'t save one that can\'t, and greys it out in the dropdown for the market picked: Fuzzwork and Janice would price anywhere off the five hubs at Jita 4-4, and MCPraisal reads a structure only for a market set to MCPraisal. An override saved before this update that can\'t price its market reads the market\'s own prices instead, the row\'s Status says so, and the <strong>Provider overrides</strong> check on Diagnostics warns about it until you change it. Picking the market\'s own provider reads the market\'s prices, which are that provider\'s already.</p>
     <p><strong>When the override provider fails</strong> outright, the fallback provider is asked for the same market, as it would be for the market\'s own provider, and anything still missing comes back at the last price MC has cached for that market. Neither is kept as the override provider\'s price, so the provider is asked again on the next read. An item the override provider answers with no price stays unpriced. A stand-in comes back as the price alone, the lowest sell and the highest buy in every figure, the way Janice answers, so a plugin reading the lowest figure on each side still gets the highest buy.</p>
+    <p><strong>SeAT\'s price providers.</strong> :new With <code>seat-prices</code> installed, the dropdown also has <em>SeAT price provider</em>: the providers set up under SeAT\'s Settings, Price Provider Settings, which other SeAT plugins such as the ship replacement one read too. Each gives one price per item, for the market and side it was set up with, and the list says which (<em>Goonpraisal, UALX-3, lowest sell</em>).</p>
+    <ul>
+        <li><strong>Pick one for sell prices and one for buy prices</strong>, or leave buy on the sell price. With both picked, the <em>AVG</em> price type is halfway between the two, the lowest sell and the highest buy when that is what they were set up for.</li>
+        <li><strong>They price their own market</strong>, whatever market the row has. Pick the same market in the row, since that is what stands in when they fail. SeAT\'s providers never stand in for another one.</li>
+        <li><strong>Each plugin has its own pick.</strong> The pair under <strong>Settings &rarr; Pricing</strong> is a separate one, for Test Appraisal, the price test on Diagnostics and any market already set to SeAT.</li>
+        <li>Editing a provider in seat-prices changes what plugins get from the next refresh. Deleting one leaves them on their last prices: the row says so, and the Watchdog\'s <code>provider_unavailable</code> check reports it.</li>
+    </ul>
     <p><strong>Credentials are still global.</strong> One Janice API key per install, configurable in Settings. Override just decides WHICH plugin uses it.</p>',
 
     // Appraisal System
@@ -465,10 +477,11 @@ $eventBus->subscribe(\'hr-manager\', \'buyback.contract.completed\', \'onBuyback
     'topics_registry_list' => '<ul>
         <li><strong>mining.*</strong> (16 topics): tax_created, tax_paid, tax_overdue, tax_written_off, tax_reopened, invoice_sent, theft_detected, theft_resolved, jackpot_detected, session_started/_ended, event_created/_started/_completed, report_generated, moon_extraction_ready</li>
         <li><strong>mining.extraction_*</strong> (3 topics, MM v2.0.1+) — <code>extraction_ready</code>, <code>extraction_unstable</code>, <code>extraction_expired</code>. SeAT Broadcast subscribes to surface mining ops on the FC Opportunities board.</li>
-        <li><strong>structure.alert.*</strong> (10 topics)
+        <li><strong>structure.alert.*</strong> (11 topics)
             <ul>
                 <li>Reinforcement timer ladder: <code>shield_reinforced</code>, <code>armor_reinforced</code>, <code>hull_reinforced</code>, <code>destroyed</code>, then <code>destroyed_confirmed</code> once Structure Manager has looked the kill up on zKillboard</li>
                 <li>Fuel state transitions: <code>fuel_critical</code>, <code>fuel_recovered</code></li>
+                <li>Ownership: <code>transferred</code> :new, with the old and new owner and <code>transferred_at</code>, sent by Structure Manager from 2.0.5. Mining Manager\'s next release closes the extractions on a refinery that left and taxes the mining done there up to the transfer.</li>
                 <li>Tactical planning (added 2026-05): <code>anchoring_started</code>, <code>sov_reinforced</code>, <code>entosis_in_progress</code> — each carries a <code>timer_ends_at</code> field so consumers can render planning calendars or schedule pre-timer pings</li>
             </ul>
         </li>
@@ -732,15 +745,15 @@ $eventBus->subscribe(\'hr-manager\', \'buyback.contract.completed\', \'onBuyback
         <tr><td style="padding: 8px;"><code>eventbus_failures</code></td><td style="padding: 8px;">≥10 EventBus deliveries failed in the last 60 minutes (subscriber capabilities throwing, plugins missing handlers, malformed payloads).</td></tr>
         <tr><td style="padding: 8px;"><code>price_cron_overdue</code></td><td style="padding: 8px;">The scheduled price refresh has not stored a price for more than 2× its interval. Prices a plugin asks for between the scheduled runs do not count. Indicates SeAT scheduler is dead, the update-prices command is throwing, or all providers are unreachable.</td></tr>
         <tr><td style="padding: 8px;"><code>esi_fast_poll_failing</code></td><td style="padding: 8px;">≥80% of enabled ESI key holders have a non-success <code>last_poll_status</code>. CCP outage, every director\'s token expired simultaneously, or pool fully exhausted. Skipped when pool has &lt;3 enabled keys (single-key issues are operator-level).</td></tr>
-        <tr><td style="padding: 8px;"><code>esi_fast_poll_quiet</code> :new</td><td style="padding: 8px;">The fast-poll has not reported in for 15 minutes (critical after an hour). The poll records a snapshot every run, so silence means SeAT\'s scheduler, the queue worker or the job itself has stopped, and plugins reading notifications through Manager Core are down to SeAT\'s own slower refresh. Stays quiet on an install where the poll has never run.</td></tr>
-        <tr><td style="padding: 8px;"><code>esi_key_pool_unusable</code> :new</td><td style="padding: 8px;">The key pool has nothing it can poll, in the cases <code>esi_fast_poll_failing</code> leaves alone: no eligible key (empty, all turned off, or all suspended) while a plugin has handlers registered, a pool of one or two keys with every key failing, or every key added over an hour ago and never polled.</td></tr>
-        <tr><td style="padding: 8px;"><code>provider_unavailable</code></td><td style="padding: 8px;">Any price provider used by an enabled market, set as a plugin\'s provider override, or named by a plugin for its prices at a market, reports <code>isAvailable=false</code>, or Janice turned its last request away (wrong or blocked key, or too many requests) or failed every request of it, or an enabled market\'s own provider failed its last refresh outright (the alert names the market, what failed and what stood in). Typically missing or refused credentials (Janice API key, SeAT prices-core sub-provider), a provider that is down, or a structure no Key Pool director can read. Saving a new Janice key clears the refusal, and the next fetch shows whether Janice takes the new one. A failing Janice is reported once when it starts and once, in green, when it answers again; the rest of this check repeats every hour while it lasts.</td></tr>
-        <tr><td style="padding: 8px;"><code>price_fallback_persisting</code> :new</td><td style="padding: 8px;">An enabled market\'s own provider has stored no price for 8 hours while another provider keeps answering for it. The fallback is meant to cover a bad hour; past that, plugins reading the market are served someone else\'s prices and nothing else says so.</td></tr>
-        <tr><td style="padding: 8px;"><code>pricing_preference_unserved</code> :new</td><td style="padding: 8px;">A plugin\'s pricing preference points at a market that is turned off or no longer exists, or carries a provider override that cannot price that market. Every read still succeeds, so the plugin quietly shows prices from somewhere other than where you meant. Fix it under Pricing Preferences or on the Markets page.</td></tr>
+        <tr><td style="padding: 8px;"><code>esi_fast_poll_quiet</code></td><td style="padding: 8px;">The fast-poll has not reported in for 15 minutes (critical after an hour). The poll records a snapshot every run, so silence means SeAT\'s scheduler, the queue worker or the job itself has stopped, and plugins reading notifications through Manager Core are down to SeAT\'s own slower refresh. Stays quiet on an install where the poll has never run.</td></tr>
+        <tr><td style="padding: 8px;"><code>esi_key_pool_unusable</code></td><td style="padding: 8px;">The key pool has nothing it can poll, in the cases <code>esi_fast_poll_failing</code> leaves alone: no eligible key (empty, all turned off, or all suspended) while a plugin has handlers registered, a pool of one or two keys with every key failing, or every key added over an hour ago and never polled.</td></tr>
+        <tr><td style="padding: 8px;"><code>provider_unavailable</code></td><td style="padding: 8px;">Any price provider used by an enabled market, set as a plugin\'s provider override, or named by a plugin for its prices at a market, reports <code>isAvailable=false</code>, or Janice turned its last request away (wrong or blocked key, or too many requests) or failed every request of it, or an enabled market\'s own provider failed its last refresh outright (the alert names the market, what failed and what stood in). Typically a missing or refused Janice API key, a SeAT price provider that was deleted, a provider that is down, or a structure no Key Pool director can read. Saving a new Janice key clears the refusal, and the next fetch shows whether Janice takes the new one. A failing Janice is reported once when it starts and once, in green, when it answers again; the rest of this check repeats every hour while it lasts.</td></tr>
+        <tr><td style="padding: 8px;"><code>price_fallback_persisting</code></td><td style="padding: 8px;">An enabled market\'s own provider has stored no price for 8 hours while another provider keeps answering for it. The fallback is meant to cover a bad hour; past that, plugins reading the market are served someone else\'s prices and nothing else says so.</td></tr>
+        <tr><td style="padding: 8px;"><code>pricing_preference_unserved</code></td><td style="padding: 8px;">A plugin\'s pricing preference points at a market that is turned off or no longer exists, or carries a provider override that cannot price that market. Every read still succeeds, so the plugin quietly shows prices from somewhere other than where you meant. Fix it under Pricing Preferences or on the Markets page.</td></tr>
         <tr><td style="padding: 8px;"><code>plugin_updates_available</code></td><td style="padding: 8px;">Any plugin in the suite has a new tagged release on Packagist that this install hasn\'t picked up yet. Batched alert lists every outdated plugin in one message; clickable title deep-links to MC → Plugin Bridge. <strong>7-day per-(plugin, version) cooldown</strong>, not the standard 1h — same release won\'t spam, but a NEW version cuts the cooldown immediately so you hear about it the next tick.</td></tr>
-        <tr><td style="padding: 8px;"><code>plugin_needs_newer_core</code> :new</td><td style="padding: 8px;">An installed plugin\'s <code>ecosystem.json</code> says it needs a newer Manager Core than the one installed. A release that ships no <code>ecosystem.json</code> is never reported. No plugin requires Manager Core in Composer, so nothing else catches this; it matters most on a manual install where one plugin is updated and the rest stay pinned. Once a day per plugin and version pair, and at once when either side changes. On a Manager Core installed from a branch the alert says so, since the code may already be ahead of its version number.</td></tr>
-        <tr><td style="padding: 8px;"><code>plugin_quiet</code> :new</td><td style="padding: 8px;">A plugin that announces itself (see the Handshake under Plugin Bridge) has not done so for 2 hours while the same version is still installed, so its boot is failing before it reaches Manager Core. Repeats hourly while it lasts. Said once, in blue, when such a plugin is no longer installed. A plugin that never announces itself is never reported, and nor is one replaced by a build from before the handshake.</td></tr>
-        <tr><td style="padding: 8px;"><code>bridge_link_broken</code> :new</td><td style="padding: 8px;">A link between installed plugins is broken: a plugin did not register a capability its manifest says it provides, a plugin calls a capability that the installed plugin it names (or Manager Core) does not have, or the queue worker lacks capabilities the rest of SeAT has, usually because it still runs code from before an update. Only a plugin that announces itself is checked, as the one at fault or as the caller; a release from before the handshake is left alone. A call to a plugin that is not installed is optional and never reported. Once a day per broken link, and at once for a new one.</td></tr>
+        <tr><td style="padding: 8px;"><code>plugin_needs_newer_core</code></td><td style="padding: 8px;">An installed plugin\'s <code>ecosystem.json</code> says it needs a newer Manager Core than the one installed. A release that ships no <code>ecosystem.json</code> is never reported. No plugin requires Manager Core in Composer, so nothing else catches this; it matters most on a manual install where one plugin is updated and the rest stay pinned. Once a day per plugin and version pair, and at once when either side changes. On a Manager Core installed from a branch the alert says so, since the code may already be ahead of its version number.</td></tr>
+        <tr><td style="padding: 8px;"><code>plugin_quiet</code></td><td style="padding: 8px;">A plugin that announces itself (see the Handshake under Plugin Bridge) has not done so for 2 hours while the same version is still installed, so its boot is failing before it reaches Manager Core. Repeats hourly while it lasts. Said once, in blue, when such a plugin is no longer installed. A plugin that never announces itself is never reported, and nor is one replaced by a build from before the handshake.</td></tr>
+        <tr><td style="padding: 8px;"><code>bridge_link_broken</code></td><td style="padding: 8px;">A link between installed plugins is broken: a plugin did not register a capability its manifest says it provides, a plugin calls a capability that the installed plugin it names (or Manager Core) does not have, or the queue worker lacks capabilities the rest of SeAT has, usually because it still runs code from before an update. Only a plugin that announces itself is checked, as the one at fault or as the caller; a release from before the handshake is left alone. A call to a plugin that is not installed is optional and never reported. Once a day per broken link, and at once for a new one.</td></tr>
     </table>',
 
     'watchdog_dedup_title' => 'Deduplication',
@@ -768,7 +781,7 @@ $eventBus->subscribe(\'hr-manager\', \'buyback.contract.completed\', \'onBuyback
     'whats_new_v1_name' => 'The Foundation Era',
     'whats_new_v1_intro' => 'Version 1 is the hub the rest of the plugin family plugs into. Every plugin works without it. With it, they price items from one set of markets, hear each other\'s events and ask each other for what they know.',
     'whats_new_v1_list' => '<ul>
-        <li><strong>One price source for the suite.</strong> The five trade hubs and your citadels, each with its own provider (MCPraisal through ESI, Fuzzwork, Janice, Goonpraisal or SeAT\'s prices), refreshed on a schedule. Each plugin picks its market and price type on <strong>Pricing Preferences</strong>.</li>
+        <li><strong>One price source for the suite.</strong> The five trade hubs and your citadels, each with its own provider (MCPraisal through ESI, Fuzzwork, Janice or Goonpraisal), refreshed on a schedule. Each plugin picks its market and price type on <strong>Pricing Preferences</strong>, and can read another provider there, SeAT\'s own price providers included.</li>
         <li><strong>Events between plugins.</strong> A plugin publishes what happened (a tax bill, a structure under attack, a blueprint request) and the plugins that care react. The Topic Matrix lists every event, who sends it and who listens.</li>
         <li><strong>The Plugin Bridge.</strong> Plugins ask each other for data by capability name. The Plugin Bridge page shows which plugins are installed, what each has wired and the events flowing now.</li>
         <li><strong>The ESI Key Pool.</strong> Directors you add poll ESI notifications every 2 minutes for every plugin that handles them, with SeAT\'s own notifications swept every minute as the safety net.</li>
@@ -779,10 +792,25 @@ $eventBus->subscribe(\'hr-manager\', \'buyback.contract.completed\', \'onBuyback
     // Recent changes: what the latest release changed that an operator can
     // see without reading the changelog. Cleared when the next What's New is
     // written.
-    'recent_changes_title' => 'In this update (1.2.1)',
-    'recent_changes_name' => 'The Ecosystem Era: Wiring Check',
+    'recent_changes_title' => 'In this update (1.2.2)',
+    'recent_changes_name' => 'The Ecosystem Era: Changing Hands',
     'recent_changes_body' => '<p>The changes in this release you will notice without going looking. <a href="https://github.com/MattFalahe/Manager-Core/blob/main/CHANGELOG.MD" target="_blank" rel="noopener">The changelog</a> has the complete record.</p>
-    <h5>Plugins and Watchdog</h5>
+    <h5>Prices</h5>
+    <ul>
+        <li><strong>A plugin can read SeAT\'s own price providers.</strong> With <code>seat-prices</code> installed, <strong>Pricing Preferences</strong> has <em>SeAT price provider</em> in the Provider Override dropdown: pick one for sell prices and one for buy prices from those you set up, each listed with the market and side it prices. Manager Core never found them before. Nothing changes until you pick one, and a market can no longer be set to SeAT.</li>
+    </ul>
+    <h5>Topics</h5>
+    <ul>
+        <li><strong>A structure changing hands shows in the Topic Matrix.</strong> Structure Manager 2.0.5 sends <code>structure.alert.transferred</code> when a structure moves to another corporation, with the old and new owner and when. Manager Core now registers it, so it is listed in the Topic Matrix on <strong>Diagnostics &rarr; Event Bus</strong> and in the topic registry here. Mining Manager\'s next release uses it to close the extractions on a refinery that left.</li>
+    </ul>
+    <h5>Help</h5>
+    <ul>
+        <li><strong>Key Features shows what works with other plugins.</strong> Each feature that comes alive with another plugin has a box of its own under <strong>With other plugins</strong>, which names the plugins this server has for it and turns yellow while it has none.</li>
+    </ul>',
+
+    // Earlier releases of v1, newest first, each folded on its own.
+    'recent_changes_121_summary' => 'Earlier in v1: 1.2.1, The Ecosystem Era: Wiring Check',
+    'recent_changes_121_body' => '<h5>Plugins and Watchdog</h5>
     <ul>
         <li><strong>Diagnostics shows how the plugins are wired.</strong> <strong>Diagnostics &rarr; Plugin Connections</strong> has an Ecosystem section: each installed plugin\'s version, the Manager Core it needs, when pages, scheduled commands and the queue worker last heard from it, what the queue worker has loaded, and every broken link between plugins. A plugin starts checking in with its first release that announces itself to Manager Core.</li>
         <li><strong>Seven more Watchdog checks.</strong> Three watch the plugins: one that needs a newer Manager Core, one that has stopped checking in, and a broken link between two. Four watch prices and ESI: a fallback provider still standing in after 8 hours, a pricing preference that can\'t be served, a fast poll that has gone quiet, and a key pool with nothing it can poll. Each has its own toggle under <strong>Settings</strong> and its own sample on Diagnostics. An alert that is information rather than a fault now shows in blue.</li>
@@ -793,8 +821,6 @@ $eventBus->subscribe(\'hr-manager\', \'buyback.contract.completed\', \'onBuyback
         <li><strong>Type Subscriptions lists every price a plugin keeps.</strong> A plugin that reads a market through a provider it names, as Buyback Manager does for each corporation, is listed once for each provider, with when each item\'s price was last fetched. Pricing Preferences says which market and provider a plugin keeps its own prices through.</li>
         <li><strong>Appraisal is now Test Appraisal</strong>, in the sidebar and on the page. It is for checking prices by hand and changes nothing a plugin reads.</li>
     </ul>',
-
-    // Earlier releases of v1, newest first, each folded on its own.
     'recent_changes_120_summary' => 'Earlier in v1: 1.2.0, The Ecosystem Era: Unlimited Price Provider Core',
     'recent_changes_120_body' => '<h5>Prices</h5>
     <ul>

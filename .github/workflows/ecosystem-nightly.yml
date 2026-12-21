@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: '30 5 * * *'
   workflow_dispatch:
+    inputs:
+      kit-ref:
+        description: Manager Core ref to take the check kit from, to try a kit change on every plugin before it reaches dev
+        type: string
+        default: dev
 
 permissions:
   contents: read
@@ -51,6 +56,6 @@ jobs:
       matrix: ${{ fromJSON(needs.list.outputs.matrix) }}
     uses: ./.github/workflows/ecosystem.yml
     with:
-      kit-ref: dev
+      kit-ref: ${{ inputs.kit-ref || 'dev' }}
       plugin-repository: ${{ matrix.repository }}
       plugin-ref: ${{ matrix.branch }}

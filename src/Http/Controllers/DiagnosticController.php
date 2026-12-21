@@ -1068,7 +1068,7 @@ class DiagnosticController extends Controller
         // on the Markets page is the source of truth for which provider is
         // used for any given lookup).
         $pricingKeys = [
-            'pricing.seat_provider' => ['config_path' => 'pricing.seat_provider', 'label' => 'SeAT Provider Chain'],
+            'pricing.seat_provider' => ['config_path' => 'pricing.seat_provider', 'label' => 'SeAT Price Providers (sell + buy)'],
             'pricing.janice_api_key' => ['config_path' => 'pricing.janice.api_key', 'label' => 'Janice API Key (set/missing)'],
             'pricing.goonpraisal_contact_email' => ['config_path' => 'pricing.goonpraisal.contact_email', 'label' => 'Goonpraisal Contact Email'],
         ];

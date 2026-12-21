@@ -6,6 +6,9 @@ use Illuminate\Http\Request;
 use Seat\Web\Http\Controllers\Controller;
 use ManagerCore\Models\Setting;
 use ManagerCore\Models\Market;
+use ManagerCore\Services\PriceProviders\SeatPriceChoice;
+use ManagerCore\Services\PriceProviders\SeatPriceInstances;
+use ManagerCore\Services\PriceProviders\SeatPriceProvider;
 use ManagerCore\Services\PricingService;
 use ManagerCore\Services\Watchdog\WatchdogService;
 
@@ -28,7 +31,6 @@ class SettingsController extends Controller
         // are kept so they're configurable even when no current market
         // uses that provider yet.
         $settings = [
-            'seat_price_provider' => Setting::get('pricing.seat_provider', ''),
             'cache_ttl' => Setting::get('pricing.cache_ttl', 3600),
             'default_market' => Setting::get('pricing.default_market', 'jita'),
             'retention_days' => Setting::get('appraisal.retention_days', 90),
@@ -41,8 +43,10 @@ class SettingsController extends Controller
             'fallback_provider' => Setting::get(PricingService::FALLBACK_SETTING, PricingService::FALLBACK_DEFAULT),
         ];
 
-        // Get available SeAT price providers
-        $availableProviders = \ManagerCore\Services\PriceProviders\SeatPriceProvider::getAvailableProviders();
+        // The providers set up in seat-prices, and the pair picked from them.
+        $seatInstalled = SeatPriceInstances::installed();
+        $seatProviders = SeatPriceInstances::all();
+        $seatChoice = SeatPriceProvider::choiceInSettings();
 
         // Watchdog settings — surfaced as a separate group so the partial
         // can render its tab without a second roundtrip. Values come from
@@ -63,7 +67,7 @@ class SettingsController extends Controller
             })->all(),
         ];
 
-        return view('manager-core::settings.index', compact('markets', 'settings', 'availableProviders', 'watchdogState'));
+        return view('manager-core::settings.index', compact('markets', 'settings', 'seatInstalled', 'seatProviders', 'seatChoice', 'watchdogState'));
     }
 
     /**
@@ -74,11 +78,13 @@ class SettingsController extends Controller
      */
     public function save(Request $request)
     {
-        $availableSeatProviders = \ManagerCore\Services\PriceProviders\SeatPriceProvider::getAvailableProviders();
+        $seatProviders = SeatPriceInstances::all();
+        $seatRule = 'nullable|integer' . (empty($seatProviders) ? '' : '|in:' . implode(',', array_keys($seatProviders)));
 
         $request->validate([
             // 'price_provider' removed — see settings controller index() note.
-            'seat_price_provider' => 'nullable|string|' . (empty($availableSeatProviders) ? '' : 'in:' . implode(',', $availableSeatProviders)),
+            'seat_price_sell' => $seatRule . '|required_with:seat_price_buy',
+            'seat_price_buy' => $seatRule,
             'cache_ttl' => 'required|integer|min:60|max:86400',
             'default_market' => 'required|string',
             'retention_days' => 'required|integer|min:0|max:3650',
@@ -95,6 +101,8 @@ class SettingsController extends Controller
             // actual person if there's ever a problem with their queries.
             'goonpraisal_contact_email' => 'nullable|email|max:255',
             'fallback_provider' => 'nullable|in:' . implode(',', array_merge(PricingService::FALLBACK_PROVIDERS, [PricingService::FALLBACK_NONE])),
+        ], [
+            'seat_price_sell.required_with' => 'Pick the SeAT price provider its sell prices come from too.',
         ]);
 
         // H8: explicit list of setting keys we write — kept aligned with the readers
@@ -106,7 +114,6 @@ class SettingsController extends Controller
         }
 
         $writes = [
-            'pricing.seat_provider'         => $request->input('seat_price_provider', ''),
             'pricing.cache_ttl'             => $cacheTtlSeconds,
             'pricing.default_market'        => $request->input('default_market'),
             'appraisal.retention_days'      => (int) $request->input('retention_days'),
@@ -117,8 +124,14 @@ class SettingsController extends Controller
             PricingService::FALLBACK_SETTING => $request->input('fallback_provider') ?: PricingService::FALLBACK_DEFAULT,
         ];
 
+        // With nothing to pick from the form has no pair to send, and what was
+        // picked is still right once seat-prices is back.
+        if (!empty($seatProviders)) {
+            $writes[SeatPriceProvider::SETTING] = SeatPriceChoice::of((int) $request->input('seat_price_sell'), (int) $request->input('seat_price_buy'))?->pair() ?? '';
+        }
+
         $groups = [
-            'pricing.seat_provider' => 'pricing',
+            SeatPriceProvider::SETTING => 'pricing',
             'pricing.cache_ttl' => 'pricing',
             'pricing.default_market' => 'pricing',
             'appraisal.retention_days' => 'appraisal',

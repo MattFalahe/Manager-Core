@@ -313,7 +313,8 @@ class ManagerCoreServiceProvider extends AbstractSeatPlugin
             //     'market_name'         => string,  // human label, e.g. 'Jita (The Forge)'
             //     'price_type'          => string,  // 'sell' | 'buy' | 'avg'
             //     'admin_overridden'    => bool,    // true if operator-edited
-            //     'provider_override'   => string|null, // per-plugin provider override (Option B); null = use market provider
+            //     'provider_override'   => string|null, // per-plugin provider override (Option B); null = use market provider.
+            //                                           // SeAT's price providers read as 'seat:9+8', the sell and the buy one
             //     'market_provider'     => string,  // the market's configured provider key
             //     'effective_provider'  => string,  // the provider that answers the plugin's reads
             //     'provider_label'      => string,  // human label of effective_provider
