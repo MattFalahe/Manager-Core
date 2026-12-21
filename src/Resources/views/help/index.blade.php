@@ -39,8 +39,9 @@
         display: block;
     }
 
-    /* "What's New in v1" under the creator note: the picture of the whole
-       major version, in the green box every plugin in the suite uses. */
+    /* "What's New" under the creator note: the picture of the release that
+       started the current version, in the green box every plugin in the
+       suite uses. */
     .whats-new-box {
         background: linear-gradient(135deg, rgba(40, 167, 69, 0.15) 0%, rgba(32, 201, 151, 0.1) 100%);
         border-left: 4px solid #28a745;
@@ -643,17 +644,17 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     <div class="signature">{{ trans('manager-core::help.creator_note_signature') }}</div>
                 </div>
 
-                {{-- What's New in v1 is the picture of the whole major version,
-                     so it never names a point release. What a later release
-                     changes goes in the Recent changes box underneath, and the
+                {{-- What's New in v1.2 is the picture of what 1.2 brought, so it
+                     never names a point release. What a later release changes
+                     goes in the Recent changes box underneath, and the
                      changelog keeps the full record. --}}
                 <div class="whats-new-box">
                     <h4>
-                        <span><i class="fas fa-star"></i> {{ trans('manager-core::help.whats_new_v1_title') }}</span>
-                        <span class="whats-new-tag">{{ trans('manager-core::help.whats_new_v1_name') }}</span>
+                        <span><i class="fas fa-star"></i> {{ trans('manager-core::help.whats_new_v1_2_title') }}</span>
+                        <span class="whats-new-tag">{{ trans('manager-core::help.whats_new_v1_2_name') }}</span>
                     </h4>
-                    <p>{!! trans('manager-core::help.whats_new_v1_intro') !!}</p>
-                    {!! trans('manager-core::help.whats_new_v1_list') !!}
+                    <p>{!! trans('manager-core::help.whats_new_v1_2_intro') !!}</p>
+                    {!! trans('manager-core::help.whats_new_v1_2_list') !!}
                 </div>
 
                 <div class="recent-changes-box">
@@ -665,14 +666,6 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     <details>
                         <summary>{{ trans('manager-core::help.recent_changes_121_summary') }}</summary>
                         {!! trans('manager-core::help.recent_changes_121_body') !!}
-                    </details>
-                    <details>
-                        <summary>{{ trans('manager-core::help.recent_changes_120_summary') }}</summary>
-                        {!! trans('manager-core::help.recent_changes_120_body') !!}
-                    </details>
-                    <details>
-                        <summary>{{ trans('manager-core::help.recent_changes_110_summary') }}</summary>
-                        {!! trans('manager-core::help.recent_changes_110_body') !!}
                     </details>
                 </div>
 

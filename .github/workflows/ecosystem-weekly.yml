@@ -1,14 +1,19 @@
-name: Ecosystem nightly
+name: Ecosystem weekly
 
 # Every plugin's release on its default branch and its work branch, checked
 # against Manager Core dev and against each other. A change in one plugin that
-# breaks another shows the next morning even when the broken one has not been
+# breaks another shows within the week even when the broken one has not been
 # pushed, and a released build that has fallen out of step with the rest
-# shows as something for its next release.
+# shows as something for its next release. A Manager Core tag runs it too, so
+# a plugin that names the new release as its oldest Manager Core is checked
+# against it as soon as Packagist has it.
 
 on:
   schedule:
-    - cron: '30 5 * * *'
+    # Wednesdays at 06:00 UTC.
+    - cron: '0 6 * * 3'
+  push:
+    tags: ['*']
   workflow_dispatch:
     inputs:
       kit-ref:
@@ -29,6 +34,21 @@ jobs:
       - uses: actions/checkout@v5
         with:
           sparse-checkout: ci
+      # The install jobs take Manager Core from Packagist, which hears of a
+      # tag through a webhook some time after GitHub has it.
+      - name: Wait for Packagist to list ${{ github.ref_name }}
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS https://repo.packagist.org/p2/mattfalahe/manager-core.json | jq -e --arg t "$TAG" '.packages["mattfalahe/manager-core"] | any(.version == $t)' > /dev/null; then
+              echo "Packagist lists $TAG"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::warning title=Packagist::$TAG is not on Packagist after 15 minutes, so a plugin that needs it fails its install."
       - id: list
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,6 +76,6 @@ jobs:
       matrix: ${{ fromJSON(needs.list.outputs.matrix) }}
     uses: ./.github/workflows/ecosystem.yml
     with:
-      kit-ref: ${{ inputs.kit-ref || 'dev' }}
+      kit-ref: ${{ inputs.kit-ref || (github.ref_type == 'tag' && github.ref_name) || 'dev' }}
       plugin-repository: ${{ matrix.repository }}
       plugin-ref: ${{ matrix.branch }}

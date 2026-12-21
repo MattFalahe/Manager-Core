@@ -776,18 +776,18 @@ $eventBus->subscribe(\'hr-manager\', \'buyback.contract.completed\', \'onBuyback
         <li>Discord/Slack auto-detect by URL pattern. Custom webhooks (Mattermost, generic JSON receivers) are not supported yet — open an issue if you need this.</li>
     </ul>',
 
-    // What's New in v1: the major version as a whole. It never names a point
-    // release; those go in Recent changes below it.
-    'whats_new_v1_title' => 'What\'s New in v1',
-    'whats_new_v1_name' => 'The Foundation Era',
-    'whats_new_v1_intro' => 'Version 1 is the hub the rest of the plugin family plugs into. Every plugin works without it. With it, they price items from one set of markets, hear each other\'s events and ask each other for what they know.',
-    'whats_new_v1_list' => '<ul>
-        <li><strong>One price source for the suite.</strong> The five trade hubs and your citadels, each with its own provider (MCPraisal through ESI, Fuzzwork, Janice or Goonpraisal), refreshed on a schedule. Each plugin picks its market and price type on <strong>Pricing Preferences</strong>, and can read another provider there, SeAT\'s own price providers included.</li>
-        <li><strong>Events between plugins.</strong> A plugin publishes what happened (a tax bill, a structure under attack, a blueprint request) and the plugins that care react. The Topic Matrix lists every event, who sends it and who listens.</li>
-        <li><strong>The Plugin Bridge.</strong> Plugins ask each other for data by capability name. The Plugin Bridge page shows which plugins are installed, what each has wired and the events flowing now.</li>
-        <li><strong>The ESI Key Pool.</strong> Directors you add poll ESI notifications every 2 minutes for every plugin that handles them, with SeAT\'s own notifications swept every minute as the safety net.</li>
-        <li><strong>Watchdog and Diagnostics.</strong> Watchdog checks Manager Core\'s own parts every 5 minutes and posts to a Discord or Slack webhook when one stops working. Diagnostics tests each part on demand.</li>
-        <li><strong>Appraisals, SDE lookups, ISK formatting and a REST API</strong> for the plugins and tools that need them.</li>
+    // What's New in v1.2: what the 1.2 release brought, as a whole. It never
+    // names a point release; those go in Recent changes below it. The next
+    // minor or major release writes it again.
+    'whats_new_v1_2_title' => 'What\'s New in v1.2',
+    'whats_new_v1_2_name' => 'The Ecosystem Era: Unlimited Price Provider Core',
+    'whats_new_v1_2_intro' => 'Version 1.2 lets any plugin price an item through any provider at any market, side by side with the market\'s own price, and every price a plugin reads is kept and refreshed on Manager Core\'s schedule.',
+    'whats_new_v1_2_list' => '<ul>
+        <li><strong>Any plugin, any provider, any market.</strong> A plugin can ask for an item\'s price at a market through a provider it names, kept apart from the market\'s own price, so two providers can price the same item at the same market side by side. Plugins start using it in their own releases, and <strong>Diagnostics &rarr; Subscriptions &rarr; Check Health</strong> lists what they ask for.</li>
+        <li><strong>Provider overrides read kept prices.</strong> A provider picked for a plugin on <strong>Pricing Preferences</strong> is kept and refreshed every 4 hours like the rest, and Pricing Preferences won\'t save one that can\'t price the market.</li>
+        <li><strong>The Markets page shows what each provider can do.</strong> Every hub lists the providers that can price it and the ones that can\'t, and <strong>Add Market</strong> starts with a search: type a structure, a system or a region and the rest fills itself in.</li>
+        <li><strong>Prices come from where they should.</strong> A disabled hub is left alone like any other disabled market, Janice prices Rens, Dodixie and Hek at their own stations, and testing a provider answers the test alone instead of changing the market\'s prices.</li>
+        <li><strong>The ecosystem simulation</strong> on the Plugin Bridge and in Help is drawn with Manager Core as the hub. Click Manager Core on it to see what each plugin would lose without it.</li>
     </ul>',
 
     // Recent changes: what the latest release changed that an operator can
@@ -809,8 +809,8 @@ $eventBus->subscribe(\'hr-manager\', \'buyback.contract.completed\', \'onBuyback
         <li><strong>Key Features shows what Manager Core provides for the other plugins.</strong> Each of those features has a box of its own under <strong>With other plugins</strong>, which names the plugins on this server that use it and turns yellow while none does.</li>
     </ul>',
 
-    // Earlier releases of v1, newest first, each folded on its own.
-    'recent_changes_121_summary' => 'Earlier in v1: 1.2.1, The Ecosystem Era: Wiring Check',
+    // Earlier releases of v1.2, newest first, each folded on its own.
+    'recent_changes_121_summary' => 'Earlier in v1.2: 1.2.1, The Ecosystem Era: Wiring Check',
     'recent_changes_121_body' => '<h5>Plugins and Watchdog</h5>
     <ul>
         <li><strong>Diagnostics shows how the plugins are wired.</strong> <strong>Diagnostics &rarr; Plugin Connections</strong> has an Ecosystem section: each installed plugin\'s version, the Manager Core it needs, when pages, scheduled commands and the queue worker last heard from it, what the queue worker has loaded, and every broken link between plugins. A plugin starts checking in with its first release that announces itself to Manager Core.</li>
@@ -821,46 +821,5 @@ $eventBus->subscribe(\'hr-manager\', \'buyback.contract.completed\', \'onBuyback
     <ul>
         <li><strong>Type Subscriptions lists every price a plugin keeps.</strong> A plugin that reads a market through a provider it names, as Buyback Manager does for each corporation, is listed once for each provider, with when each item\'s price was last fetched. Pricing Preferences says which market and provider a plugin keeps its own prices through.</li>
         <li><strong>Appraisal is now Test Appraisal</strong>, in the sidebar and on the page. It is for checking prices by hand and changes nothing a plugin reads.</li>
-    </ul>',
-    'recent_changes_120_summary' => 'Earlier in v1: 1.2.0, The Ecosystem Era: Unlimited Price Provider Core',
-    'recent_changes_120_body' => '<h5>Prices</h5>
-    <ul>
-        <li><strong>Any plugin, any provider, any market.</strong> A plugin can ask for an item\'s price at a market through a provider it names, kept apart from the market\'s own price, so the same item at the same market can be priced by two providers side by side. Plugins start using it in their own releases. <strong>Diagnostics &rarr; Subscriptions &rarr; Check Health</strong> lists what they ask for, and Help &rarr; Pricing says how it works.</li>
-        <li><strong>A provider override on Pricing Preferences reads kept prices.</strong> It asked the provider on every read. Its prices are now kept for the plugin and refreshed every 4 hours, and Pricing Preferences won\'t save a provider that can\'t price the market. An override saved before the update that can\'t reads the market\'s own prices, and its row and Diagnostics say so.</li>
-        <li><strong>Disabling a hub stops its refresh.</strong> Disable on Jita, Amarr, Dodixie, Hek or Rens changed the badge and nothing else. A disabled hub is now left alone like any other disabled market, so if a plugin still reads a hub you disabled, enable it again on the <strong>Markets</strong> page. Pricing Preferences marks a disabled market.</li>
-        <li><strong>Janice prices Rens, Dodixie and Hek at their own stations</strong>, where it priced them at Jita 4-4, so expect those prices to move from the first refresh after the update.</li>
-        <li><strong>Testing a provider no longer changes a market\'s prices.</strong> Test on Diagnostics, or a provider picked on an appraisal, put that provider\'s prices in for every plugin reading the market until the next refresh. They answer the test or the appraisal alone now, MCPraisal included.</li>
-        <li><strong>New items get their first price within a minute.</strong> Items a plugin subscribed to within 30 seconds of another subscribe at the same market could wait up to 4 hours for one.</li>
-    </ul>
-    <h5>Markets</h5>
-    <ul>
-        <li><strong>The Markets page shows what each provider can do.</strong> Every hub lists the providers that can price it and the ones that can\'t, with the reason when you hover one, and citadel markets are grouped by the provider that prices them.</li>
-        <li><strong>Add Market finds the place for you.</strong> Type a structure\'s name, its system or its ID, or a system or region, and pick it from the list: the name, key and IDs fill themselves in, and only a provider that can price the place can be picked, so a market Fuzzwork or Janice would price at Jita 4-4 can\'t be added. A new market\'s key is 32 characters at most, so every plugin can pick it on Pricing Preferences.</li>
-    </ul>
-    <h5>Plugin Bridge, Watchdog and Help</h5>
-    <ul>
-        <li><strong>A new ecosystem simulation.</strong> The what-if map on the Plugin Bridge\'s Ecosystem simulation tab and in Help is drawn again with Manager Core as the hub: each plugin of the family has a spoke to it, since everything they send each other goes through it, and a Compatible band shows the plugins from outside the suite that registered with Manager Core on this server. Click Manager Core to see what each would lose.</li>
-        <li><strong>Watchdog posts name their figures.</strong> Each figure on a Watchdog alert in Discord or Slack went out under its raw key, such as <code>cron_interval_min</code>. They have readable names now.</li>
-        <li><strong>The menu works after a search.</strong> Clearing a search left every section but the open one blank until the page was reloaded.</li>
-        <li><strong>Buyback Manager is released</strong>, and Plugins &amp; Ecosystem lists it like the other released plugins.</li>
-    </ul>',
-    'recent_changes_110_summary' => 'Earlier in v1: 1.1.0, The Ecosystem Era: Market Expansion',
-    'recent_changes_110_body' => '<h5>Prices</h5>
-    <ul>
-        <li><strong>Citadel markets read through ESI.</strong> Any structure a director in your ESI Key Pool can dock at can be a market now: add it on the <strong>Markets</strong> page with its structure ID in the slug field. The director\'s token needs the <code>esi-markets.structure_markets.v1</code> scope. Adding your own markets is back, with Edit and Delete for the ones you add.</li>
-        <li><strong>Another provider stands in when one fails.</strong> When a market\'s provider fails a refresh outright, a fallback provider prices the same market: Fuzzwork unless you pick another under <strong>Settings &rarr; Pricing &rarr; Fallback Provider</strong>. Whatever nothing can price keeps its last price. Each market\'s row on the Markets page says how its provider did on the last refresh.</li>
-        <li><strong>Hub prices come from the hub.</strong> Fuzzwork priced each hub from its whole region, and Janice never answered for Amarr. Fuzzwork now prices Jita 4-4, Amarr VIII, Dodixie, Hek and Rens from their stations, and Janice prices Amarr, so expect hub prices to move a little from the first refresh after the update.</li>
-    </ul>
-    <h5>Notifications</h5>
-    <ul>
-        <li><strong>Late notifications still arrive.</strong> ESI sometimes serves a notification hours late. Manager Core keeps them up to two weeks now, and each plugin says how old it takes them: the ESI Key Pool page shows it in a new <strong>Max Age</strong> column.</li>
-        <li><strong>An empty key pool no longer holds notifications back.</strong> With nobody in the ESI Key Pool, or everyone suspended, notifications the sweep found in SeAT never reached the plugins. They do now, so on such an install alerts start arriving that never did.</li>
-        <li><strong>The Director Key Pool table</strong> has Character ID and Corporation Name columns, filters by corporation and status, 25 to 100 rows a page or all of them, and a line between corporations.</li>
-    </ul>
-    <h5>Plugin Bridge, Watchdog and Diagnostics</h5>
-    <ul>
-        <li><strong>Compatible Plugins.</strong> A plugin from outside the suite that registers itself with Manager Core now shows on the Plugin Bridge page in a Compatible Plugins table, and on Diagnostics under Plugin Connections.</li>
-        <li><strong>Janice is reported once.</strong> The Watchdog reported a refused or failing Janice key every hour until someone fixed it. It now reports it once when it starts, and once in green when Janice answers again.</li>
-        <li><strong>The ESI key pool check on Diagnostics counts directors that can be polled.</strong> A pool where every director is cooling down after failed polls showed as a pass; it is a warning now, with when the first one comes back.</li>
     </ul>',
 ];

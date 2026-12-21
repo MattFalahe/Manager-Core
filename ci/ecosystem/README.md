@@ -73,7 +73,7 @@ A plugin with no release yet starts at the pushed commit and gets the SDE checks
 
 **Links to other plugins.** The manifest is checked against every other plugin's manifest on its work branch: a subscription to a topic nobody publishes, a call to a capability its plugin does not provide, a link to a route nobody serves.
 
-**Nightly.** `ecosystem-nightly.yml` runs all of it for every plugin in `plugins.json`, on its default branch and its work branch, against Manager Core `dev`. A change in one plugin that breaks another shows the next morning, and so does a release that has fallen out of step with the rest, as something for its next release. A default branch whose release came before these checks has no `ecosystem.json` and is skipped until the release that brings one. Run it by hand with a `kit-ref` to try a change to these checks on every plugin before it reaches `dev`.
+**Weekly.** `ecosystem-weekly.yml` runs all of it for every plugin in `plugins.json`, on its default branch and its work branch, against Manager Core `dev`, on Wednesdays at 06:00 UTC. A change in one plugin that breaks another shows within the week, and so does a release that has fallen out of step with the rest, as something for its next release. A Manager Core tag runs it as well, with the checks from that tag, once Packagist lists the tag. A default branch whose release came before these checks has no `ecosystem.json` and is skipped until the release that brings one. Run it by hand with a `kit-ref` to try a change to these checks on every plugin before it reaches `dev`.
 
 ## The manifest
 
