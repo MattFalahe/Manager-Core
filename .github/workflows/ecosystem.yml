@@ -37,7 +37,8 @@ env:
   PLUGIN_REF: ${{ inputs.plugin-ref || github.sha }}
   # The commit the push started from, so migration rules know what is new.
   SINCE: ${{ github.event.before || github.event.pull_request.base.sha || '' }}
-  SEAT_EXTENSIONS: bcmath, ctype, curl, dom, fileinfo, gd, gmp, intl, json, mbstring, openssl, pcntl, pdo_mysql, posix, redis, tokenizer, xml, zip
+  # bz2 because eve:update:sde unpacks the SDE dumps with it.
+  SEAT_EXTENSIONS: bcmath, bz2, ctype, curl, dom, fileinfo, gd, gmp, intl, json, mbstring, openssl, pcntl, pdo_mysql, posix, redis, tokenizer, xml, zip
   # SeAT 5 is pinned to Laravel 10, which has published advisories, and
   # Composer 2.9+ refuses those by default. The test install has to get the
   # same packages a real SeAT runs. The second name is the older spelling.
@@ -54,6 +55,8 @@ jobs:
       mc-variants: ${{ steps.plan.outputs.mc-variants || '["absent"]' }}
       package: ${{ steps.plan.outputs.package }}
       relation: ${{ steps.plan.outputs.relation }}
+      last-tag: ${{ steps.plan.outputs.last-tag }}
+      existing-mc: ${{ steps.plan.outputs.existing-mc || 'dev' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -290,6 +293,190 @@ jobs:
       - name: New migrations run twice, seeders run twice
         working-directory: seat
         run: php ../kit/ci/ecosystem/check.php rerun ../plugin --seat=. --since="$SINCE"
+
+  # The server most operators run: the last release installed for a while,
+  # the SDE loaded, then updated to this commit the way a container restart
+  # updates it. The install job covers a first boot, before any SDE.
+  existing:
+    name: Existing install, with the SDE
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    env:
+      PACKAGE: ${{ needs.plan.outputs.package }}
+      LAST_TAG: ${{ needs.plan.outputs.last-tag }}
+      MC: ${{ needs.plan.outputs.existing-mc }}
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: seat
+          MARIADB_USER: seat
+          MARIADB_PASSWORD: seat
+          MARIADB_ROOT_PASSWORD: root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.PLUGIN_REPOSITORY }}
+          ref: ${{ env.PLUGIN_REF }}
+          path: plugin
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: MattFalahe/manager-core
+          ref: ${{ inputs.kit-ref }}
+          path: kit
+          sparse-checkout: ci
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+          extensions: ${{ env.SEAT_EXTENSIONS }}
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ runner.os }}-php8.4-${{ github.run_id }}
+          restore-keys: composer-${{ runner.os }}-php8.4-
+      - name: SeAT
+        run: |
+          composer create-project eveseat/seat:^5.0 seat --no-interaction --no-progress --no-scripts --no-dev --prefer-dist
+          cd seat
+          cp .env.example .env
+          sed -i -e 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' -e 's/^DB_DATABASE=.*/DB_DATABASE=seat/' \
+                 -e 's/^DB_USERNAME=.*/DB_USERNAME=seat/' -e 's/^DB_PASSWORD=.*/DB_PASSWORD=seat/' \
+                 -e 's/^REDIS_HOST=.*/REDIS_HOST=127.0.0.1/' -e 's/^APP_ENV=.*/APP_ENV=production/' .env
+          php artisan key:generate --force
+      - name: The last release, as a server runs it
+        working-directory: seat
+        run: |
+          if [ -n "$LAST_TAG" ]; then
+            git -C ../plugin worktree add --detach ../plugin-old "$LAST_TAG"
+            source=../plugin-old
+            version=dev-old
+          else
+            echo "::notice title=No release yet::Nothing to update from, so this install starts at the pushed commit."
+            source=../plugin
+            version=dev-ci
+          fi
+          composer config repositories.plugin "{\"type\": \"path\", \"url\": \"$source\", \"options\": {\"symlink\": true, \"versions\": {\"$PACKAGE\": \"$version\"}}}"
+          packages="$PACKAGE:$version"
+          if [ "$MC" = dev ]; then
+            packages="$packages mattfalahe/manager-core:dev-dev"
+          fi
+          names=""
+          for p in $packages; do names="$names ${p%%:*}"; done
+          composer require $packages --no-install --no-interaction
+          composer update $names --no-scripts --no-dev --no-interaction --no-progress
+          composer dump-autoload
+          php artisan vendor:publish --force --all > /dev/null
+          php artisan config:cache
+          php artisan route:cache
+          php artisan migrate --force
+          php artisan db:seed --class='Seat\Services\Database\Seeders\PluginDatabaseSeeder' --force
+      # Every table eve:update:sde installs here, SeAT's list and the ones
+      # plugins register, names the cache: the command runs once per SDE
+      # version and table list, so Fuzzwork is not asked on every push.
+      - name: Which SDE
+        id: sde
+        run: |
+          set -o pipefail
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/eveseat/resources/master/sde.json -o sde.json
+          tables=$(cd seat && php ../kit/ci/ecosystem/check.php sde-tables ../plugin --seat=. --sde-json=../sde.json | sed -n 's/^tables=//p')
+          echo "tables=$tables" >> "$GITHUB_OUTPUT"
+          echo "key=sde-$(jq -r .version sde.json | tr -c 'A-Za-z0-9.\n' '-')-$(echo "$tables" | sha1sum | cut -c1-10)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: ~/sde.sql.gz
+          key: ${{ steps.sde.outputs.key }}
+      - name: The SDE, as eve:update:sde installs it
+        working-directory: seat
+        env:
+          TABLES: ${{ steps.sde.outputs.tables }}
+          MARIADB_ID: ${{ job.services.mariadb.id }}
+        run: |
+          set -o pipefail
+          # The database's own client, so a dump and its restore always match the server.
+          db() { tool=$1; shift; docker exec -i "$MARIADB_ID" "$tool" -useat -pseat "$@"; }
+          if [ -f ~/sde.sql.gz ]; then
+            gunzip -c ~/sde.sql.gz | db mariadb seat
+          else
+            php artisan eve:update:sde --no-interaction
+            present=$(echo "SELECT GROUP_CONCAT(table_name SEPARATOR ' ') FROM information_schema.tables WHERE table_schema = 'seat' AND FIND_IN_SET(table_name, '${TABLES// /,}')" | db mariadb -N seat)
+            if [ "$(echo $present | wc -w)" != "$(echo $TABLES | wc -w)" ]; then
+              # A partial SDE is not cached: the SDE check names what is missing, and the next run asks again.
+              echo "::warning title=SDE incomplete::eve:update:sde installed $(echo $present | wc -w) of $(echo $TABLES | wc -w) tables, so nothing is cached."
+            else
+              # SeAT's own map tables, filled from mapDenormalize, go as rows only: their schema is its migrations'.
+              { db mariadb-dump --skip-lock-tables seat $present
+                db mariadb-dump --skip-lock-tables --no-create-info seat regions constellations solar_systems stars planets moons
+              } | gzip > ~/sde.sql.gz
+            fi
+          fi
+          echo "SDE tables: $(echo "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'seat' AND FIND_IN_SET(table_name, '${TABLES// /,}')" | db mariadb -N seat) of $(echo $TABLES | wc -w)"
+      - name: Update to this commit, as a container restart does
+        if: env.LAST_TAG != ''
+        working-directory: seat
+        run: |
+          composer config repositories.plugin "{\"type\": \"path\", \"url\": \"../plugin\", \"options\": {\"symlink\": true, \"versions\": {\"$PACKAGE\": \"dev-ci\"}}}"
+          composer require "$PACKAGE:dev-ci" --no-install --no-interaction
+          composer update "$PACKAGE" --with-dependencies --no-scripts --no-dev --no-interaction --no-progress
+          composer dump-autoload
+          # A new container starts without the old release's cached config and routes.
+          php artisan config:clear
+          php artisan route:clear
+          php artisan vendor:publish --force --all > /dev/null
+          php artisan config:cache
+          php artisan route:cache
+          php artisan migrate --force
+          php artisan db:seed --class='Seat\Services\Database\Seeders\PluginDatabaseSeeder' --force
+      # eve:update:sde reinstalls once a table it should have is missing, so a
+      # table this commit starts registering arrives the next time it runs.
+      - name: SDE tables this commit adds
+        if: env.LAST_TAG != ''
+        working-directory: seat
+        env:
+          MARIADB_ID: ${{ job.services.mariadb.id }}
+        run: |
+          set -o pipefail
+          tables=$(php ../kit/ci/ecosystem/check.php sde-tables ../plugin --seat=. --sde-json=../sde.json | sed -n 's/^tables=//p')
+          present=$(echo "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'seat' AND FIND_IN_SET(table_name, '${tables// /,}')" | docker exec -i "$MARIADB_ID" mariadb -useat -pseat -N seat)
+          if [ "$present" != "$(echo $tables | wc -w)" ]; then
+            php artisan eve:update:sde --no-interaction
+          else
+            echo "None."
+          fi
+      - name: Seed again with the SDE loaded, as the next restart does
+        working-directory: seat
+        run: php artisan db:seed --class='Seat\Services\Database\Seeders\PluginDatabaseSeeder' --force
+      - name: SDE tables and columns the code reads
+        working-directory: seat
+        run: php ../kit/ci/ecosystem/check.php sde ../plugin --seat=.
+      - name: A fresh install of this commit beside it
+        if: env.LAST_TAG != ''
+        working-directory: seat
+        env:
+          MARIADB_ID: ${{ job.services.mariadb.id }}
+        run: |
+          docker exec "$MARIADB_ID" mariadb -uroot -proot -e "CREATE DATABASE seat_fresh; GRANT ALL PRIVILEGES ON seat_fresh.* TO 'seat'@'%';"
+          php artisan config:clear
+          DB_DATABASE=seat_fresh php artisan migrate --force
+          DB_DATABASE=seat_fresh php artisan db:seed --class='Seat\Services\Database\Seeders\PluginDatabaseSeeder' --force
+          php artisan config:cache
+      - name: The update ends where a fresh install starts
+        if: env.LAST_TAG != ''
+        working-directory: seat
+        run: php ../kit/ci/ecosystem/check.php upgrade ../plugin --seat=. --fresh=seat_fresh
 
   cross:
     name: Links to other plugins

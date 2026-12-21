@@ -95,7 +95,7 @@ class PricingPreferenceUnservedCheck implements WatchdogCheck
 
                 $reason = $pricing->variantPlaceReason($override, $market);
                 if ($reason !== null) {
-                    $providerLabel = PricingService::PROVIDER_LABELS[$override] ?? ucfirst($override);
+                    $providerLabel = PricingService::providerLabel($override);
                     $findings[] = "{$label} is set to read " . ($enabledMarkets[$market]['name'] ?? $market)
                         . " through {$providerLabel}, which cannot price it: {$reason} It reads the market's own prices instead.";
                     $plugins[$plugin] = true;

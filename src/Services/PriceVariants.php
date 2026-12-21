@@ -10,6 +10,7 @@ use ManagerCore\Models\Market;
 use ManagerCore\Models\PriceVariant;
 use ManagerCore\Models\TypeSubscription;
 use ManagerCore\Models\VariantSubscription;
+use ManagerCore\Services\PriceProviders\SeatPriceChoice;
 
 /**
  * Any provider's price for an item at any market, next to the market's own.
@@ -32,7 +33,9 @@ use ManagerCore\Models\VariantSubscription;
  *   than its provider allows. Only a plugin listed for it may ask for newer
  *   prices in between, through refreshIfOlder with a provider.
  * - A provider an admin names for a plugin in Pricing Preferences is kept
- *   the same way, under the plugin's name (see overridePrices).
+ *   the same way, under the plugin's name (see overridePrices). SeAT's
+ *   price providers are kept under the pair picked, so two plugins on
+ *   different pairs never read each other's prices.
  *
  * The constants it uses live on PricingService, which uses this trait.
  */
@@ -53,7 +56,7 @@ trait PriceVariants
         $answer = fn (int $count, ?string $reason = null, ?string $place = null) => ['subscribed' => $count, 'reason' => $reason, 'place_reason' => $place];
 
         $provider = self::providerKey($provider);
-        if (!isset(self::PROVIDER_LABELS[$provider])) {
+        if (!self::knowsProvider($provider)) {
             return $answer(0, 'unknown_provider');
         }
 
@@ -73,7 +76,7 @@ trait PriceVariants
         }
 
         $this->storeVariantSubscriptions($pluginName, $typeIds, $market, $provider, $priority);
-        Log::info("[Manager Core] Plugin '{$pluginName}' subscribed " . count($typeIds) . " type(s) at '{$market}' through " . self::PROVIDER_LABELS[$provider]);
+        Log::info("[Manager Core] Plugin '{$pluginName}' subscribed " . count($typeIds) . " type(s) at '{$market}' through " . self::providerLabel($provider));
 
         if ($immediateRefresh) {
             $this->queueVariantFirstFetch($market, $provider, $typeIds);
@@ -239,7 +242,7 @@ trait PriceVariants
         try {
             $this->writeVariantRows($rows);
         } catch (\Throwable $e) {
-            Log::warning("[Manager Core] Could not keep the prices fetched at '{$market}' through " . (self::PROVIDER_LABELS[$provider] ?? $provider) . ': ' . $e->getMessage());
+            Log::warning("[Manager Core] Could not keep the prices fetched at '{$market}' through " . self::providerLabel($provider) . ': ' . $e->getMessage());
         }
 
         return [$fresh, $standIns];
@@ -257,7 +260,7 @@ trait PriceVariants
             $this->storeVariantSubscriptions($pluginKey, $new, $market, $provider, 1);
         } catch (\Throwable $e) {
             Log::warning("[Manager Core] Could not subscribe '{$pluginKey}' to " . count($new) . " type(s) at '{$market}' through "
-                . (self::PROVIDER_LABELS[$provider] ?? $provider) . ': ' . $e->getMessage());
+                . self::providerLabel($provider) . ': ' . $e->getMessage());
         }
     }
 
@@ -323,7 +326,7 @@ trait PriceVariants
                 'market' => $market,
                 'market_name' => (string) ($config['name'] ?? $market),
                 'provider' => $provider,
-                'provider_label' => self::PROVIDER_LABELS[$provider] ?? ucfirst($provider),
+                'provider_label' => self::providerLabel($provider),
                 'reads' => $reads,
                 'reason' => $reason,
             ];
@@ -365,7 +368,7 @@ trait PriceVariants
             'provider_override' => $override,
             'market_provider' => $marketProvider,
             'effective_provider' => $effective,
-            'provider_label' => self::PROVIDER_LABELS[$effective] ?? ucfirst($effective),
+            'provider_label' => self::providerLabel($effective),
             'override_reads' => $reads,
             'provider' => $effective,
         ];
@@ -452,7 +455,7 @@ trait PriceVariants
         return $providers;
     }
 
-    /** Whether a provider is set up: Janice has a key, SeAT's provider is installed. */
+    /** Whether a provider is set up: Janice has a key, SeAT's price providers are picked and still there. */
     protected function providerAvailable(string $provider): bool
     {
         try {
@@ -476,7 +479,7 @@ trait PriceVariants
     {
         $config = $this->effectiveMarkets(true)[$market] ?? null;
         if ($config === null) {
-            Log::info("[Manager Core] '{$market}' is not an enabled market, so its prices through " . (self::PROVIDER_LABELS[$provider] ?? $provider) . ' wait until it is');
+            Log::info("[Manager Core] '{$market}' is not an enabled market, so its prices through " . self::providerLabel($provider) . ' wait until it is');
 
             return;
         }
@@ -492,7 +495,7 @@ trait PriceVariants
             return;
         }
 
-        $label = self::PROVIDER_LABELS[$provider] ?? $provider;
+        $label = self::providerLabel($provider);
         $asked = count($typeIds);
 
         $reason = $this->variantPlaceReasonFor($provider, $market, $config);
@@ -571,7 +574,7 @@ trait PriceVariants
             $this->noteVariantRefresh($market, $provider, count($wanted), count($wanted), 0, null);
             $this->announceVariants($market, $provider, $wanted, count($wanted), $trigger, $for);
         } catch (\Throwable $e) {
-            Log::warning("[Manager Core] Could not copy '{$market}' prices to the plugins asking for them through " . (self::PROVIDER_LABELS[$provider] ?? $provider) . ': ' . $e->getMessage());
+            Log::warning("[Manager Core] Could not copy '{$market}' prices to the plugins asking for them through " . self::providerLabel($provider) . ': ' . $e->getMessage());
         }
     }
 
@@ -587,7 +590,7 @@ trait PriceVariants
     {
         $answer = fn (int $queued, int $fresh, ?string $reason = null) => ['queued' => $queued, 'fresh' => $fresh, 'reason' => $reason];
 
-        if (!isset(self::PROVIDER_LABELS[$provider])) {
+        if (!self::knowsProvider($provider)) {
             return $answer(0, 0, 'unknown_provider');
         }
 
@@ -607,7 +610,7 @@ trait PriceVariants
         }
 
         $this->rememberAsked($key, $due, $floor);
-        Log::info("[Manager Core] '{$pluginName}' asked for " . count($due) . " type(s) at '{$market}' through " . self::PROVIDER_LABELS[$provider] . ' to be fetched again');
+        Log::info("[Manager Core] '{$pluginName}' asked for " . count($due) . " type(s) at '{$market}' through " . self::providerLabel($provider) . ' to be fetched again');
         $this->dispatchVariantRefresh($market, $provider, $due, self::TRIGGER_REQUEST, $pluginName);
 
         return $answer(count($due), $fresh);
@@ -683,7 +686,7 @@ trait PriceVariants
                 'market_name' => (string) ($config['name'] ?? $market),
                 'market_enabled' => (bool) ($config['is_enabled'] ?? false),
                 'provider' => $provider,
-                'provider_label' => self::PROVIDER_LABELS[$provider] ?? ucfirst($provider),
+                'provider_label' => self::providerLabel($provider),
                 'own' => $config !== null && $provider === self::ownProviderOf($config),
                 'available' => $available[$provider],
                 'place_reason' => $config === null ? "Manager Core has no market '{$market}'." : $this->variantPlaceReasonFor($provider, $market, $config),
@@ -723,7 +726,7 @@ trait PriceVariants
         }
 
         $this->rememberAsked($key, $due, self::VARIANT_FIRST_FETCH_SECONDS);
-        Log::info("[Manager Core] Queueing the first fetch of " . count($due) . " type(s) at '{$market}' through " . (self::PROVIDER_LABELS[$provider] ?? $provider));
+        Log::info("[Manager Core] Queueing the first fetch of " . count($due) . " type(s) at '{$market}' through " . self::providerLabel($provider));
         $this->dispatchVariantRefresh($market, $provider, $due, self::TRIGGER_SUBSCRIPTION);
     }
 
@@ -1078,6 +1081,12 @@ trait PriceVariants
     protected static function providerKey(string $provider): string
     {
         return strtolower(trim($provider));
+    }
+
+    /** Whether prices can be asked for through a provider key: one of the five, or the SeAT providers picked for a plugin. */
+    protected static function knowsProvider(string $provider): bool
+    {
+        return isset(self::PROVIDER_LABELS[$provider]) || SeatPriceChoice::fromKey($provider)?->fits() === true;
     }
 
     /** @return int[] */

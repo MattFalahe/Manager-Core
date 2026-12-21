@@ -4,6 +4,45 @@ All notable changes to Manager Core are documented here. Format follows [Keep a 
 
 ---
 
+## [1.2.2] - The Ecosystem Era: Changing Hands
+
+*21 December 2026.* Manager Core lists the event Structure Manager sends when a structure changes hands, a plugin can read SeAT's own price providers, and Help shows what Manager Core provides for the other plugins.
+
+**Backwards compatible.** No migration, no config change, and nothing a plugin does today changes. SeAT's price providers stay unused until you pick one. Structure Manager 2.0.5 names 1.2.2 as the oldest Manager Core it works with, so update Manager Core first. On 1.2.1 its transfer events still reach their subscribers, but the Topic Matrix doesn't list them and the Watchdog's `plugin_needs_newer_core` reports Structure Manager.
+
+### 💹 Prices
+
+- **SeAT's price providers work.** The SeAT source never switched on: it looked for a class `seat-prices-core` doesn't have, so it read as not installed with `seat-prices` right there, and Settings had nothing to pick. Manager Core now reads the providers set up in `seat-prices` and asks them for prices.
+- **Pick them for a plugin on Pricing Preferences.** Provider Override has SeAT price provider, with one provider for sell prices and one for buy prices, or one for both. Each is listed with what it was set up for, such as "Goonpraisal, UALX-3, lowest sell". The AVG price type is halfway between the two. Their prices are kept for the plugin and refreshed with the market's, like any other override.
+- **Settings picks a pair too**, for Test Appraisal, the price test on Diagnostics and a market already set to SeAT. `MANAGER_CORE_SEAT_PRICE_PROVIDER` takes the providers' IDs, `9+8` for sell and buy or `9` for both.
+- **A market can no longer be set to SeAT.** Each of its providers prices the market it was set up for, whatever the market in Manager Core. One already set to it stays as it is. SeAT's prices still never stand in for a provider that fails.
+- **A provider deleted in `seat-prices` is reported** by the Watchdog's `provider_unavailable` and on the plugin's row, and the plugin keeps its last prices until you pick again.
+
+### 📡 Topics
+
+- **`structure.alert.transferred` is registered.** Structure Manager sends it from 2.0.5 when a structure changes hands, with the old and new owner and the moment of the transfer. It publishes through the EventBus, which delivered the event before it was registered too. Registered, it shows in the Topic Matrix on Diagnostics and in Help's topic registry, and `Topics::publish()` accepts it with `structure_id` and `transferred_at`. One event goes out per structure and moment, however many directors got EVE's notification. Mining Manager already hears it through its `structure.alert.*` subscription, and its next release closes the extractions on a refinery that left and taxes the mining done there up to the transfer.
+
+### 📖 Help
+
+- **Key Features shows what Manager Core provides for the other plugins**, each in a box of its own under With other plugins. The Manager Core box names the plugins of the family this server has. Alerts within minutes names the plugins here that registered for the ESI Key Pool's notifications, One price for the whole suite those that price through Manager Core's markets, and SeAT's own price providers whether `seat-prices` is installed. A box turns yellow while none of its plugins is installed. Manager Core needs none of them, so no box is ever red.
+- **What's New covers 1.2.** It pictured version 1 as a whole, under 1.0.0's name. It now pictures what 1.2.0 brought, under its name, and Recent changes keeps 1.2's point releases. The 1.2.0 and 1.1.0 entries left Recent changes, and this changelog keeps both.
+- **Help and the README catch up with Ratting Manager.** HR Manager reads its events and figures from 1.0.2 and Corp Wallet Manager reads its figures from 3.0.3, where both still said "next release", and Help's Plugin Bridge section lists Ratting Manager with the other plugins. Key Features calls Test Appraisal by its name.
+- **Help and the README say how to support my work.** I'm an EVE Online Partner, and Help's Overview and the README have my creator code for the EVE Online store.
+
+### 🧪 Ecosystem checks
+
+Only the checks every plugin runs on GitHub change here. None of it is installed with the package.
+
+- **Every `Topics::publish()` is checked for the fields its topic requires.** Topics drops an event that lacks one, and only a log line says so. The check follows the topic and the payload through a plugin's own helper methods to where a caller names them, against the Manager Core each install job runs.
+- **A new job checks the server most operators run.** It installs the plugin's last release, loads the SDE with `eve:update:sde`, and updates to the pushed commit the way a container restart does. The updated install must end with the same tables, columns and indexes as a fresh one, keep no schedule an earlier release seeded and nothing takes out, and every SDE table and `table.column` the code reads must exist.
+- **Every plugin is checked weekly instead of nightly**, on Wednesdays at 06:00 UTC, and whenever Manager Core is tagged, once Packagist lists the tag. The run can also be started by hand against a branch of the checks, to try a change on every plugin before it reaches `dev`.
+
+### 🧪 Tests
+
+- **The tests install Carbon 2 again.** Composer now refuses Carbon 2 over two advisories, both about calls Manager Core never makes. The test install allows those two, and a new test fails if Manager Core ever starts making one of those calls.
+
+---
+
 ## [1.2.1] - The Ecosystem Era: Wiring Check
 
 *5 December 2026.* Manager Core watches the wiring between plugins: which Manager Core each one needs, which ones have stopped talking, and which links between them are broken.

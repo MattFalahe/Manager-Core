@@ -604,7 +604,7 @@ class MarketPlaces
         return empty($items) ? (string) $last : implode(', ', $items) . ' and ' . $last;
     }
 
-    /** Whether a provider is set up: Janice has its key, SeAT's price provider is installed. */
+    /** Whether a provider is set up: Janice has its key, SeAT's price providers are picked in Settings. */
     public function available(string $provider): bool
     {
         return $this->available[$provider] ??= $this->providerAvailable($provider);

@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $plugin_key         Unique identifier for the consumer plugin
  * @property string $market             Market key (jita, amarr, etc.)
  * @property string $price_type         'sell' | 'buy' | 'avg'
- * @property string|null $provider_override Optional per-plugin override of the market's provider. Null = use markets.provider. Values: esi, janice, fuzzwork, goonpraisal, seat.
+ * @property string|null $provider_override Optional per-plugin override of the market's provider. Null = use markets.provider. Values: esi, janice, fuzzwork, goonpraisal, or the SeAT price providers picked, as "seat:9+8" (see SeatPriceChoice).
  * @property bool   $admin_overridden   True if admin edited away from plugin default
  * @property string|null $notes
  */
@@ -73,7 +73,9 @@ class PricingPreference extends Model
     /**
      * Allowed provider overrides. Mirror of PricingService::getPriceProvider
      * switch arms + MarketsController::VALID_PROVIDERS. Empty string /
-     * null means "use the market's configured provider".
+     * null means "use the market's configured provider". These are what the
+     * page offers: 'seat' comes with the providers picked beside it and is
+     * saved with them.
      */
     public const VALID_PROVIDER_OVERRIDES = ['esi', 'janice', 'fuzzwork', 'goonpraisal', 'seat'];
 

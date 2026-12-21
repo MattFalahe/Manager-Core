@@ -107,10 +107,10 @@ class AppraisalController extends Controller
      *                            straight from the structure by ID
      *   - 'hubs'              : tracks only the five main trade hubs
      *                            (Jita/Amarr/Dodixie/Hek/Rens): Fuzzwork,
-     *                            Janice and SeAT-chained sub-providers
+     *                            Janice and SeAT's price providers
      *
      * Availability mirrors each provider's own isAvailable() contract:
-     * Janice needs an API key, SeAT needs prices-core installed,
+     * Janice needs an API key, SeAT needs its price providers picked,
      * MCPraisal + Fuzzwork + Goonpraisal are always on.
      */
     protected function buildProviderOptions(): array
@@ -144,7 +144,7 @@ class AppraisalController extends Controller
                 'label' => 'SeAT Price Provider',
                 'available' => false,
                 'supports' => 'hubs',
-                'note' => 'Uses seat-prices-core if installed',
+                'note' => 'The seat-prices providers picked in Settings',
             ],
         ];
 

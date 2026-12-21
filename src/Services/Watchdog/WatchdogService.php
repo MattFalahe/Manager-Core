@@ -320,7 +320,7 @@ class WatchdogService
                     'label' => 'Provider unavailable (sample)',
                     'alert' => [
                         'title' => 'Price provider unavailable (sample)',
-                        'message' => "SAMPLE: Configured but unavailable: janice: Janice refused the request with HTTP 401 (check the API key), since 2026-10-30 14:00 UTC. Last refresh failed: c-j6mt-keepstar (MCPraisal: No character to read this structure with. Goonpraisal priced 212 of 230 type(s) meanwhile.). Prices those providers should fetch come from the fallback provider or keep their cached value meanwhile. Check credentials at MC → Settings (Janice key, Goonpraisal email, SeAT sub-provider chain) and each market's status on the Markets page. See Diagnostics → Price Providers for live test buttons.",
+                        'message' => "SAMPLE: Configured but unavailable: janice: Janice refused the request with HTTP 401 (check the API key), since 2026-10-30 14:00 UTC. Last refresh failed: c-j6mt-keepstar (MCPraisal: No character to read this structure with. Goonpraisal priced 212 of 230 type(s) meanwhile.). Prices those providers should fetch come from the fallback provider or keep their cached value meanwhile. Check credentials at MC → Settings (Janice key, Goonpraisal email, SeAT price provider), a plugin's SeAT price providers at Pricing Preferences, and each market's status on the Markets page. See Diagnostics → Price Providers for live test buttons.",
                         'severity' => 'warning',
                         'context' => [
                             'unavailable_providers' => 'janice: Janice refused the request with HTTP 401 (check the API key), since 2026-10-30 14:00 UTC',

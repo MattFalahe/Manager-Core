@@ -14,13 +14,17 @@ Manager Core is the optional hub that every other plugin in the ecosystem can in
 
 ---
 
-## 🎉 What's in v1.2.1: The Ecosystem Era, Wiring Check
+## 🎉 What's in v1.2.2: The Ecosystem Era, Changing Hands
 
-**Manager Core watches the wiring between plugins.** A plugin announces itself with one guarded line, and Manager Core records its version, the Manager Core it needs and what it registered, in pages, scheduled commands and the queue worker. Diagnostics → Plugin Connections has a new Ecosystem section that shows it all. Three new Watchdog checks say when a plugin needs a newer Manager Core than the one installed, when one that announced itself stops doing so, and when a link between plugins breaks: a capability a plugin says it provides but never registered, a call to one that isn't there, or a queue worker still running code from before an update. A plugin release from before the handshake is never reported.
+**Manager Core lists a structure changing hands among its topics.** Structure Manager 2.0.5 sends `structure.alert.transferred` when a structure moves to another corporation, with the old and new owner and when. Registered, it shows in the Topic Matrix on Diagnostics and in Help's topic registry. Mining Manager's next release uses it to close the extractions on a refinery that left and tax the mining done there up to the transfer.
 
-Four more Watchdog checks cover prices and ESI: a fallback provider still standing in after 8 hours, a pricing preference that can't be served, a fast poll gone quiet, and a key pool with nothing it can poll. Type Subscriptions lists the prices a plugin keeps through a provider it names, Pricing Preferences says which market and provider a plugin keeps its own prices through, Appraisal is now Test Appraisal, and Ratting Manager is listed on the Plugin Bridge. Each process start reads what the plugins register with far fewer queries, and logs it only when something changed.
+**A plugin can read the price providers you set up in SeAT itself.** With `seat-prices` installed, Pricing Preferences takes one provider for sell prices and one for buy prices, or one for both, per plugin. Manager Core never found them before, and nothing changes until you pick one.
 
-Backwards compatible: one new table (migration 000021), nothing in the existing tables changes, and no plugin needs updating. Full details in [CHANGELOG.MD](CHANGELOG.MD).
+Help's Key Features now shows what Manager Core provides for the other plugins, and which of them this server has.
+
+Backwards compatible: no migration, no config change, and nothing a plugin does today changes. Structure Manager 2.0.5 names 1.2.2 as the oldest Manager Core it works with, so update Manager Core first. Full details in [CHANGELOG.MD](CHANGELOG.MD).
+
+v1.2.1 (The Ecosystem Era: Wiring Check) taught the plugins to announce themselves, with the version they run and the Manager Core they need, showed it all in a new Ecosystem section on Diagnostics → Plugin Connections, added seven Watchdog checks for plugins, prices and ESI, and listed Ratting Manager on the Plugin Bridge.
 
 v1.2.0 (The Ecosystem Era: Unlimited Price Provider Core) let any plugin read any provider's price at any market beside the market's own, made provider overrides on Pricing Preferences read kept prices, showed what each provider can do on the Markets page, and drew the ecosystem simulation again with Manager Core as the hub.
 
@@ -30,7 +34,7 @@ v1.1.0 (The Ecosystem Era: Market Expansion) brought citadel markets read straig
 
 | Service | What it gives consumer plugins |
 |---|---|
-| **Pricing Orchestrator** | Per-market provider routing across 5 sources: MCPraisal (ESI: the region endpoint for hubs, the structure market endpoint for citadels), Goonpraisal, Janice, Fuzzwork, SeAT prices-core. Operators pick which upstream powers each market, and which provider stands in when it fails. Per-plugin preferences with admin override. **Per-plugin `provider_override`** lets one consumer plugin route through a different provider for the same market (e.g. Mining Manager via Janice for Jita while Structure Manager continues through Fuzzwork). **Provider variants** let a plugin read any provider's price at any market beside the market's own, stored and refreshed for it. |
+| **Pricing Orchestrator** | Per-market provider routing across 5 sources: MCPraisal (ESI: the region endpoint for hubs, the structure market endpoint for citadels), Goonpraisal, Janice, Fuzzwork, and the providers set up in seat-prices, which are picked per plugin. Operators pick which upstream powers each market, and which provider stands in when it fails. Per-plugin preferences with admin override. **Per-plugin `provider_override`** lets one consumer plugin route through a different provider for the same market (e.g. Mining Manager via Janice for Jita while Structure Manager continues through Fuzzwork). **Provider variants** let a plugin read any provider's price at any market beside the market's own, stored and refreshed for it. |
 | **EventBus** | Pub/sub with idempotency dedup, visibility scoping, Discord-injection sanitization, queued or sync delivery. Topics facade for one-line publishing. |
 | **Plugin Bridge** | Capability registry. Plugins advertise functions, others discover and call them. Worker-registry snapshots for queue-worker visibility. A 6-state detection model (offline / standalone / discovered / partial / full / error) computed entirely from live runtime signals — installed class, registered capabilities, real subscription + pricing rows, recent event traffic, and outbound-publish relationships — drives the ecosystem map and Plugin Connections tab. Nothing about the connections is hardcoded; the only static config is the plugin roster and event-prefix ownership. |
 | **Test Appraisal** | A page for checking prices by hand. go-evepraisal-style parser with group/category SDE classification. Public + private appraisals with secure tokens. |
@@ -95,18 +99,18 @@ Or visit **Manager Core → Diagnostics** in the SeAT sidebar.
 
 ## 🔌 Compatible plugins
 
-Status as of v1.2.1. Eight plugins are released on Packagist and integrate with MC, Ratting Manager from its 1.0.1. Industry Manager doesn't use MC yet. The Plugin Bridge's 6-state model shows each installed plugin's live wiring on the ecosystem map:
+Status as of v1.2.2. Eight plugins are released on Packagist and integrate with MC, Ratting Manager from its 1.0.1. Industry Manager doesn't use MC yet. The Plugin Bridge's 6-state model shows each installed plugin's live wiring on the ecosystem map:
 
 | Plugin | Integration state | What it does with MC |
 |---|---|---|
 | [Mining Manager](https://github.com/MattFalahe/mining-manager) | ✅ Active | Publishes `mining.*` events (incl. the `mining.extraction_*` moon lifecycle), consumes `structure.alert.*` for extraction-risk warnings, reads pricing via PluginBridge |
-| [Structure Manager](https://github.com/MattFalahe/Structure-Manager) | ✅ Active | Publishes 9 `structure.alert.*` flavors + `structure_manager.timer.*` + `structure.doctrine.changed`, exposes the `compliance.getForCorporation` capability (HR Manager reads it), registers an ESI notification handler with MC's key pool for ~2 min detection |
-| [Corp Wallet Manager](https://github.com/MattFalahe/Corp-Wallet-Manager) | ✅ Active | Publishes `member.*` milestones + `wallet.*` signals (HR Manager subscribes); exposes read-only ratting / contribution / wallet capabilities, incl. a corp financial summary (`wallet.getCorpSummary`); its next release reads Ratting Manager's ratting figures for its member and director pages |
+| [Structure Manager](https://github.com/MattFalahe/Structure-Manager) | ✅ Active | Publishes 11 `structure.alert.*` flavors, ownership transfers from its 2.0.5, + `structure_manager.timer.*` + `structure.doctrine.changed`, exposes the `compliance.getForCorporation` capability (HR Manager reads it), registers an ESI notification handler with MC's key pool for ~2 min detection |
+| [Corp Wallet Manager](https://github.com/MattFalahe/Corp-Wallet-Manager) | ✅ Active | Publishes `member.*` milestones + `wallet.*` signals (HR Manager subscribes); exposes read-only ratting / contribution / wallet capabilities, incl. a corp financial summary (`wallet.getCorpSummary`); from 3.0.3 it reads Ratting Manager's ratting figures for its member and director pages |
 | [SeAT Broadcast](https://github.com/MattFalahe/SeAT-Discord-Pings) (`seat-discord-pings`) | ✅ Active | Subscribes to `structure_manager.timer.*` + `mining.extraction_*` to populate its FC Opportunities board; publishes `pings.broadcast.sent` + `pings.formup.scheduled` |
-| [HR Manager](https://github.com/MattFalahe/HR-Manager) | ✅ Active | Subscribes to `mining.*`, `member.*`, `wallet.*`, `blueprint.request.*`, `structure.alert.*` and `pings.*` for the player classifier, publishes its `hr.application.*` / `hr.player.*` events, and reads Corp Wallet, Blueprint and Structure Manager capabilities (`compliance.getForCorporation` for structure compliance inside Corp Health) |
+| [HR Manager](https://github.com/MattFalahe/HR-Manager) | ✅ Active | Subscribes to `mining.*`, `member.*`, `wallet.*`, `blueprint.request.*`, `structure.alert.*` and `pings.*` for the player classifier, and from 1.0.2 to Ratting Manager's `ratting.gone_quiet` and `ratting.departed`; publishes its `hr.application.*` / `hr.player.*` events, and reads Corp Wallet, Blueprint, Structure and Ratting Manager capabilities (`compliance.getForCorporation` for structure compliance inside Corp Health) |
 | [Blueprint Manager](https://github.com/MattFalahe/Blueprint-Manager) | ✅ Active | Publishes `blueprint.request.*` lifecycle events (HR Manager subscribes); exposes 2 read-only capabilities |
 | [Buyback Manager](https://github.com/MattFalahe/Buyback-Manager) | ✅ Active | Prices its appraisals through PluginBridge (its own market preference, plus prices through a provider it names), publishes the `buyback.contract.*` lifecycle (HR Manager subscribes to `completed`), and reads `events.getRecentForPublisher` for its Diagnostics |
-| [Ratting Manager](https://github.com/MattFalahe/Ratting-Manager) | ✅ Active | From 1.0.1, shares what each character, player and corporation ratted through PluginBridge and publishes `ratting.gone_quiet` and `ratting.departed`. HR Manager's next release reads both, and Corp Wallet Manager's next release reads its figures. 1.0.0 doesn't connect to MC, and shows as Standalone |
+| [Ratting Manager](https://github.com/MattFalahe/Ratting-Manager) | ✅ Active | From 1.0.1, shares what each character, player and corporation ratted through PluginBridge and publishes `ratting.gone_quiet` and `ratting.departed`. HR Manager reads both from its 1.0.2, and Corp Wallet Manager reads its figures from its 3.0.3. 1.0.0 doesn't connect to MC, and shows as Standalone |
 
 Plugins detect MC at boot via `class_exists(\ManagerCore\Topics::class)`. Installing or uninstalling MC never breaks any plugin — integrations come online or fall back automatically.
 
@@ -319,6 +323,7 @@ manager-core:diagnose-esi
 - **Discord**: [SeAT Discord](https://discord.gg/azquy29nqs)
 - **License**: GPL-2.0-or-later
 - **Author**: Matt Falahe — `mattfalahe@gmail.com`
+- **Support my work**: I'm an EVE Online Partner. If you buy something in the [EVE Online store](https://store.eveonline.com/), enter my creator code `MATTFALAHE` at checkout. It costs you nothing extra and supports my plugins.
 
 PRs welcome on the `dev` branch. Please read the architectural posture section above before proposing major changes — particularly the "MC is optional hub" rule (every plugin must continue to work without MC) and the backwards-compatibility rule (no renaming released migrations, additive schema only).
 

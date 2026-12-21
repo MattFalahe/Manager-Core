@@ -17,6 +17,10 @@
     .pp-form-inline select { width: auto; min-width: 8rem; }
     .pp-note { color: #9aa3b3; font-size: 0.78rem; margin-top: 0.3rem; max-width: 22rem; }
     .pp-note-warn { color: #f0c36d; }
+    .pp-seat { display: block; margin-top: 0.4rem; padding: 0.5rem 0.6rem; border: 1px solid #2a3038; border-radius: 0.25rem; }
+    .pp-form-inline > .pp-seat.pp-seat-off { display: none; }
+    .pp-seat label { display: block; color: #c2c7d0; font-size: 0.78rem; font-weight: 400; margin: 0 0 0.4rem; }
+    .pp-seat select.form-control { width: auto; max-width: 30rem; display: block; }
 </style>
 @endpush
 
@@ -47,6 +51,11 @@
                 return;
             }
 
+            // SeAT's providers come with a market of their own, so the one picked here rules none out.
+            if (option.val() === 'seat') {
+                return;
+            }
+
             var reason = (reasons[market] || {})[option.val()] || null;
             option.prop('disabled', reason !== null);
             option.attr('title', reason || '');
@@ -54,8 +63,15 @@
         });
 
         if (provider.find('option:selected').prop('disabled')) {
-            provider.val('');
+            provider.val('').trigger('change');
         }
+    });
+
+    $('.pp-provider').on('change', function () {
+        var seat = $(this).val() === 'seat';
+        var box = $(this).closest('form').find('.pp-seat');
+        box.toggleClass('pp-seat-off', !seat);
+        box.find('[name="seat_sell"]').prop('required', seat);
     });
 })();
 </script>
@@ -199,6 +215,11 @@
                                              specific provider routes THIS plugin through that
                                              provider while leaving everyone else reading the
                                              same market on its configured provider. --}}
+                                        @php
+                                            $seatChoice = \ManagerCore\Services\PriceProviders\SeatPriceChoice::fromKey((string) $pref->provider_override);
+                                            $seatSaved = $seatChoice !== null || $pref->provider_override === 'seat';
+                                            $seatOptionLabel = 'SeAT price provider' . (!$seatInstalled ? ' (seat-prices not installed)' : (empty($seatProviders) ? ' (none set up in seat-prices)' : ''));
+                                        @endphp
                                         <select name="provider_override" class="form-control form-control-sm pp-provider">
                                             <option value="" {{ empty($pref->provider_override) ? 'selected' : '' }}>
                                                 Use market's provider ({{ $marketProviderLabel }})
@@ -210,6 +231,12 @@
                                                     $placeReason = $placeReasons[$pref->market][$providerKey] ?? null;
                                                     $isSaved = $pref->provider_override === $providerKey;
                                                 @endphp
+                                                @if($providerKey === 'seat')
+                                                    <option value="seat" {{ $seatSaved ? 'selected' : '' }} {{ empty($seatProviders) && !$seatSaved ? 'disabled' : '' }}>
+                                                        {{ $seatOptionLabel }}
+                                                    </option>
+                                                    @continue
+                                                @endif
                                                 <option value="{{ $providerKey }}" data-label="{{ $providerLabels[$providerKey] ?? ucfirst($providerKey) }}"
                                                         title="{{ $placeReason ?? '' }}" {{ $isSaved ? 'selected' : '' }} {{ $placeReason !== null && !$isSaved ? 'disabled' : '' }}>
                                                     {{ $providerLabels[$providerKey] ?? ucfirst($providerKey) }}{{ $placeReason !== null ? " (can't price this market)" : '' }}
@@ -219,6 +246,30 @@
                                         <button type="submit" class="btn btn-sm btn-primary">
                                             <i class="fas fa-save"></i> Save
                                         </button>
+                                        {{-- A seat-prices provider gives one price, for the side and market it
+                                             was set up with, so it takes two to fill both sides. --}}
+                                        <div class="pp-seat {{ $seatSaved ? '' : 'pp-seat-off' }}">
+                                            <label>Sell prices from
+                                                <select name="seat_sell" class="form-control form-control-sm" {{ $seatSaved ? 'required' : '' }}>
+                                                    <option value="">Pick a provider</option>
+                                                    @foreach($seatProviders as $seatProvider)
+                                                        <option value="{{ $seatProvider['id'] }}" {{ $seatChoice !== null && $seatChoice->sellId === $seatProvider['id'] ? 'selected' : '' }}>{{ $seatProvider['name'] }} ({{ $seatProvider['description'] }})</option>
+                                                    @endforeach
+                                                </select>
+                                            </label>
+                                            <label>Buy prices from
+                                                <select name="seat_buy" class="form-control form-control-sm">
+                                                    <option value="">Same price as sell</option>
+                                                    @foreach($seatProviders as $seatProvider)
+                                                        <option value="{{ $seatProvider['id'] }}" {{ $seatChoice !== null && !$seatChoice->isSingle() && $seatChoice->buyId === $seatProvider['id'] ? 'selected' : '' }}>{{ $seatProvider['name'] }} ({{ $seatProvider['description'] }})</option>
+                                                    @endforeach
+                                                </select>
+                                            </label>
+                                            <div class="pp-note" style="max-width: none;">
+                                                Each one prices the market named beside it, so pick that market in this row too: it stands in when they fail.
+                                                AVG is halfway between the two.
+                                            </div>
+                                        </div>
                                     </form>
                                 </td>
                                 <td>
@@ -229,8 +280,14 @@
                                     @endif
                                     @php
                                         $override = $overrides[$pref->plugin_key] ?? null;
+                                        $seatProblem = $seatChoice !== null ? \ManagerCore\Services\PriceProviders\SeatPriceInstances::problemWith($seatChoice) : null;
                                     @endphp
-                                    @if($override && $override['reads'] === 'cannot_price')
+                                    @if($seatProblem !== null)
+                                        <div class="pp-note pp-note-warn">
+                                            <i class="fas fa-exclamation-triangle"></i>
+                                            {{ ucfirst($seatProblem) }}, so this plugin keeps the last prices it got that way. Pick the providers again.
+                                        </div>
+                                    @elseif($override && $override['reads'] === 'cannot_price')
                                         <div class="pp-note pp-note-warn">
                                             <i class="fas fa-exclamation-triangle"></i>
                                             {{ $override['provider_label'] }} can't price {{ $override['market_name'] }}, so this plugin reads the market's own prices. {{ $override['reason'] }}
@@ -278,6 +335,7 @@
                 "Use market's provider" reads the prices of the provider the market is set to on the
                 <a href="{{ route('manager-core.markets.index') }}">Markets page</a>.
                 A named provider's prices are kept for that plugin and refreshed with the market's own, and Diagnostics lists them under Provider variants.
+                SeAT price provider reads the providers set up in seat-prices: one for sell prices and one for buy prices, or one for both.
                 Naming the market's own provider reads the market's prices, the same as "Use market's provider".
             </small>
         </div>

@@ -938,6 +938,48 @@ class PriceVariantsTest extends TestCase
         $this->assertSame('janice', $first[35]['sell']['strategy'], 'what Janice is stored with');
     }
 
+    /** They carry a market of their own, which the admin who picked them was shown. */
+    public function test_picked_seat_providers_may_be_read_at_any_market(): void
+    {
+        $service = self::service([], [], ['seat:9+8' => self::provider()]);
+
+        foreach (['jita', 'amarr', 'c-j6mt'] as $market) {
+            $this->assertNull($service->variantPlaceReason('seat:9+8', $market), $market);
+        }
+        $this->assertNotNull($service->variantPlaceReason('seat', 'jita'), 'SeAT without a pick still prices no market');
+        $this->assertSame('SeAT (#9 + #8)', PricingService::providerLabel('seat:9+8'));
+        $this->assertSame('Janice', PricingService::providerLabel('janice'));
+    }
+
+    /** Two plugins on two pairs: each gets its own, kept under its own key. */
+    public function test_each_plugin_reads_the_seat_providers_picked_for_it(): void
+    {
+        $ours = [34 => ['buy' => ['min' => 4.2, 'max' => 4.2], 'sell' => ['min' => 5.1, 'max' => 5.1]]];
+        $theirs = [34 => ['buy' => ['min' => 3.0, 'max' => 3.0], 'sell' => ['min' => 3.0, 'max' => 3.0]]];
+        $service = self::service([['mining-manager', 'jita', 'seat:9+8', 34], ['buyback-manager', 'jita', 'seat:1', 34]],
+            ['jita@seat:9+8' => [34 => 7200], 'jita@seat:1' => [34 => 7200]],
+            ['seat:9+8' => self::provider($ours), 'seat:1' => self::provider($theirs)]);
+
+        $service->refreshVariants('jita', 'seat:9+8', null);
+        $service->refreshVariants('jita', 'seat:1', null);
+        $mining = $service->readOverride('mining-manager', 'seat:9+8', 'jita', [34]);
+        $buyback = $service->readOverride('buyback-manager', 'seat:1', 'jita', [34]);
+
+        $this->assertSame([5.1, 4.2], [(float) $mining[34]['sell']['min'], (float) $mining[34]['buy']['max']]);
+        $this->assertSame([3.0, 3.0], [(float) $buyback[34]['sell']['min'], (float) $buyback[34]['buy']['max']]);
+        $this->assertSame([], $service->fetched, 'both answered from what is kept');
+        $this->assertSame(['seat:9+8', 'seat:1'], array_values(array_unique(array_column($service->written, 'provider'))));
+
+        $service->queueVariantRefreshes();
+        $this->assertEqualsCanonicalizing(['seat:9+8', 'seat:1'], array_column($service->queued, 'provider'));
+    }
+
+    public function test_a_seat_key_nothing_can_be_kept_under_is_unknown(): void
+    {
+        $this->assertSame('unknown_provider', self::service()->subscribeVariants('p', [34], 'jita', 'seat:nonsense')['reason']);
+        $this->assertSame('unknown_provider', self::service()->subscribeVariants('p', [34], 'jita', 'seat:1234567+7654321')['reason']);
+    }
+
     public function test_the_preference_a_plugin_is_shown_names_the_provider_that_answers_its_reads(): void
     {
         $pricing = self::service();

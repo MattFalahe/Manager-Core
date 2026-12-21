@@ -9,6 +9,8 @@ use ManagerCore\Models\Market;
 use ManagerCore\Models\PricingPreference;
 use ManagerCore\Models\VariantSubscription;
 use ManagerCore\Services\PriceProviders\JanicePriceProvider;
+use ManagerCore\Services\PriceProviders\SeatPriceChoice;
+use ManagerCore\Services\PriceProviders\SeatPriceProvider;
 use ManagerCore\Services\Watchdog\WatchdogCheck;
 
 /**
@@ -21,8 +23,8 @@ use ManagerCore\Services\Watchdog\WatchdogCheck;
  * Failure modes this catches:
  *   - Operator set a market's provider (or a plugin's override) to 'janice'
  *     without setting the Janice API key
- *   - Operator set a market's provider to 'seat' but no seat-prices-core
- *     sub-provider is installed
+ *   - A plugin or a market reads SeAT's prices, and a seat-prices provider
+ *     picked for it was deleted or its plugin removed
  *   - One of the third-party providers (Goonpraisal, Janice) silently
  *     dropped its `isAvailable()` to false after a config change
  *   - Janice refused the key (401/403), asked us to slow down (429), or
@@ -50,7 +52,7 @@ class ProviderUnavailableCheck implements WatchdogCheck
     public function label(): string { return 'Price provider unavailable'; }
     public function description(): string
     {
-        return 'Alerts when a price provider routing an enabled market, set as a plugin\'s provider override, or named by a plugin for its prices at a market, reports isAvailable=false, when Janice refused its last request or failed it outright, or when an enabled market\'s provider failed its last refresh outright. Typically a missing or refused credential (Janice API key, SeAT prices-core sub-provider), a provider that is down, or a structure no Key Pool director can read.';
+        return 'Alerts when a price provider routing an enabled market, set as a plugin\'s provider override, or named by a plugin for its prices at a market, reports isAvailable=false, when Janice refused its last request or failed it outright, or when an enabled market\'s provider failed its last refresh outright. Typically a missing or refused Janice API key, a SeAT price provider that was deleted, a provider that is down, or a structure no Key Pool director can read.';
     }
 
     public function run(): ?array
@@ -89,7 +91,7 @@ class ProviderUnavailableCheck implements WatchdogCheck
 
                 try {
                     if (!$instance->isAvailable()) {
-                        $unavailable[] = $providerKey;
+                        $unavailable[] = $instance instanceof SeatPriceProvider ? $instance->getName() . ': ' . $instance->problem() : $providerKey;
                     } elseif ($providerKey === 'janice' && ($failure = JanicePriceProvider::lastFailure()) !== null) {
                         $janiceFailure = $failure;
                     }
@@ -118,7 +120,8 @@ class ProviderUnavailableCheck implements WatchdogCheck
                 $failing[] = "{$market->key} ({$detail})";
             }
 
-            return $this->buildAlert($unavailable, $failing, $inUseProviders, $janiceFailure, $janiceBack);
+            // SeAT's pair in Settings can be the one a plugin is set to as well.
+            return $this->buildAlert(array_values(array_unique($unavailable)), $failing, $inUseProviders, $janiceFailure, $janiceBack);
         } catch (\Throwable $e) {
             Log::warning('[MC Watchdog] ProviderUnavailableCheck error: ' . $e->getMessage());
             return null;
@@ -200,7 +203,7 @@ class ProviderUnavailableCheck implements WatchdogCheck
 
         return [
             'title' => 'Price provider unavailable',
-            'message' => implode(' ', $found) . " Prices those providers should fetch come from the fallback provider or keep their cached value meanwhile. Check credentials at MC → Settings (Janice key, Goonpraisal email, SeAT sub-provider chain) and each market's status on the Markets page. See Diagnostics → Price Providers for live test buttons.",
+            'message' => implode(' ', $found) . " Prices those providers should fetch come from the fallback provider or keep their cached value meanwhile. Check credentials at MC → Settings (Janice key, Goonpraisal email, SeAT price provider), a plugin's SeAT price providers at Pricing Preferences, and each market's status on the Markets page. See Diagnostics → Price Providers for live test buttons.",
             'severity' => 'warning',
             'context' => [
                 'unavailable_providers' => implode('; ', $unavailable) ?: 'none',
@@ -286,12 +289,17 @@ class ProviderUnavailableCheck implements WatchdogCheck
     protected function instantiateProvider(string $key): ?object
     {
         try {
+            $seat = SeatPriceChoice::fromKey($key);
+            if ($seat !== null) {
+                return new SeatPriceProvider($seat);
+            }
+
             return match ($key) {
                 'esi'         => new \ManagerCore\Services\PriceProviders\ESIPriceProvider(),
                 'janice'      => new \ManagerCore\Services\PriceProviders\JanicePriceProvider(),
                 'fuzzwork'    => new \ManagerCore\Services\PriceProviders\FuzzworkPriceProvider(),
                 'goonpraisal' => new \ManagerCore\Services\PriceProviders\GoonpraisalPriceProvider(),
-                'seat'        => new \ManagerCore\Services\PriceProviders\SeatPriceProvider(),
+                'seat'        => new SeatPriceProvider(),
                 default       => null,
             };
         } catch (\Throwable $e) {

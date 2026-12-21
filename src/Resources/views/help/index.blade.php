@@ -39,8 +39,9 @@
         display: block;
     }
 
-    /* "What's New in v1" under the creator note: the picture of the whole
-       major version, in the green box every plugin in the suite uses. */
+    /* "What's New" under the creator note: the picture of the release that
+       started the current version, in the green box every plugin in the
+       suite uses. */
     .whats-new-box {
         background: linear-gradient(135deg, rgba(40, 167, 69, 0.15) 0%, rgba(32, 201, 151, 0.1) 100%);
         border-left: 4px solid #28a745;
@@ -213,6 +214,75 @@
         color: #9ca3af !important;
         margin-top: 12px;
         margin-bottom: 0;
+    }
+
+    /* Features that need another plugin: green while one is here, yellow
+       while none is. A yellow box pulses a few times as it comes into view
+       and then stays marked, so it is noticed without blinking beside the
+       text being read. */
+    .help-card h4.eco-heading {
+        margin-top: 30px;
+    }
+    .feature-item.eco-box {
+        position: relative;
+        overflow: hidden;
+    }
+    .feature-item.eco-hub {
+        grid-column: 1 / -1;
+    }
+    .feature-item.eco-on {
+        border-color: rgba(28, 200, 138, 0.55);
+    }
+    .feature-item.eco-yellow {
+        border: 2px solid #ffc107;
+        background: rgba(255, 193, 7, 0.1);
+    }
+    .feature-item.eco-yellow > i {
+        color: #fbbf24;
+    }
+    /* The tint darkens the box enough that the usual grey falls below
+       readable contrast. */
+    .feature-item.eco-yellow h5 {
+        color: #f9fafb !important;
+    }
+    .feature-item.eco-yellow p {
+        color: #f3f4f6 !important;
+    }
+    .feature-item.eco-box p + p {
+        margin-top: 8px;
+    }
+    .eco-banner {
+        display: block;
+        margin: -15px -15px 12px;
+        padding: 5px 15px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        background: #ffc107;
+        color: #1f2937 !important;
+    }
+    .feature-item p.eco-note {
+        font-weight: 600;
+        margin-top: 10px;
+    }
+    /* Two classes, so it wins over Bootstrap's .badge, which keeps a tag on
+       one line and lets the box cut it off. */
+    .feature-item .eco-tag {
+        display: inline-block;
+        max-width: 100%;
+        margin-top: 10px;
+        white-space: normal;
+        text-align: left;
+        line-height: 1.4;
+    }
+    .eco-yellow.eco-pulsing {
+        animation: eco-pulse-yellow 1.6s ease-out 3;
+    }
+    @keyframes eco-pulse-yellow {
+        0% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.75); }
+        70% { box-shadow: 0 0 0 12px rgba(255, 193, 7, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); }
     }
 
     /* Red banner used by the "A note from the author" section that warns
@@ -472,6 +542,8 @@
                     </div>
                 </div>
 
+                @include('manager-core::partials._partner_card')
+
                 {{-- Version Status — installed vs latest on Packagist.
                      Mirrors SM/MM/Pings layout: standalone card right after
                      Plugin Information, before Welcome. Uses
@@ -572,17 +644,17 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     <div class="signature">{{ trans('manager-core::help.creator_note_signature') }}</div>
                 </div>
 
-                {{-- What's New in v1 is the picture of the whole major version,
-                     so it never names a point release. What a later release
-                     changes goes in the Recent changes box underneath, and the
+                {{-- What's New in v1.2 is the picture of what 1.2 brought, so it
+                     never names a point release. What a later release changes
+                     goes in the Recent changes box underneath, and the
                      changelog keeps the full record. --}}
                 <div class="whats-new-box">
                     <h4>
-                        <span><i class="fas fa-star"></i> {{ trans('manager-core::help.whats_new_v1_title') }}</span>
-                        <span class="whats-new-tag">{{ trans('manager-core::help.whats_new_v1_name') }}</span>
+                        <span><i class="fas fa-star"></i> {{ trans('manager-core::help.whats_new_v1_2_title') }}</span>
+                        <span class="whats-new-tag">{{ trans('manager-core::help.whats_new_v1_2_name') }}</span>
                     </h4>
-                    <p>{!! trans('manager-core::help.whats_new_v1_intro') !!}</p>
-                    {!! trans('manager-core::help.whats_new_v1_list') !!}
+                    <p>{!! trans('manager-core::help.whats_new_v1_2_intro') !!}</p>
+                    {!! trans('manager-core::help.whats_new_v1_2_list') !!}
                 </div>
 
                 <div class="recent-changes-box">
@@ -592,12 +664,8 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     </h4>
                     {!! trans('manager-core::help.recent_changes_body') !!}
                     <details>
-                        <summary>{{ trans('manager-core::help.recent_changes_120_summary') }}</summary>
-                        {!! trans('manager-core::help.recent_changes_120_body') !!}
-                    </details>
-                    <details>
-                        <summary>{{ trans('manager-core::help.recent_changes_110_summary') }}</summary>
-                        {!! trans('manager-core::help.recent_changes_110_body') !!}
+                        <summary>{{ trans('manager-core::help.recent_changes_121_summary') }}</summary>
+                        {!! trans('manager-core::help.recent_changes_121_body') !!}
                     </details>
                 </div>
 
@@ -653,6 +721,8 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                             <p>{{ trans('manager-core::help.feature_automated_desc') }}</p>
                         </div>
                     </div>
+
+                    @include('manager-core::partials._ecosystem_features')
                 </div>
 
                 {{-- Quick Action Links (in-app navigation) --}}
@@ -734,7 +804,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                         'corp-wallet-manager' => [
                             'url' => 'https://github.com/MattFalahe/Corp-Wallet-Manager',
                             'text' => 'Corporation wallet analytics and predictions.',
-                            'here' => 'Shares member contribution, ratting and tax figures with the other plugins through the Plugin Bridge, and publishes wallet and member events. Its next release reads Ratting Manager\'s figures for its member and director pages.',
+                            'here' => 'Shares member contribution, ratting and tax figures with the other plugins through the Plugin Bridge, and publishes wallet and member events. From 3.0.3 it reads Ratting Manager\'s figures for its member and director pages.',
                         ],
                         'seat-discord-pings' => [
                             'url' => 'https://github.com/MattFalahe/SeAT-Discord-Pings',
@@ -749,7 +819,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                         'hr-manager' => [
                             'url' => 'https://github.com/MattFalahe/HR-Manager',
                             'text' => 'Recruitment funnel and member assessment.',
-                            'here' => 'The biggest user: mining, wallet, blueprint, structure and broadcast events, and Corp Wallet, Blueprint and Structure Manager figures through the Plugin Bridge, all go into its picture of each member. Its next release adds Ratting Manager\'s events and figures.',
+                            'here' => 'The biggest user: mining, wallet, blueprint, structure and broadcast events, and Corp Wallet, Blueprint and Structure Manager figures through the Plugin Bridge, all go into its picture of each member. From 1.0.2 Ratting Manager\'s events and figures go in too.',
                         ],
                         'buyback-manager' => [
                             'url' => 'https://github.com/MattFalahe/Buyback-Manager',
@@ -760,7 +830,6 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                             'url' => 'https://github.com/MattFalahe/Ratting-Manager',
                             'text' => 'Who rats, where, when, how much they earn and what they kill, for each member and for the whole corporation, with Discord alerts and reports.',
                             'here' => 'From 1.0.1, what each character, player and corporation ratted through the Plugin Bridge, and an event when a regular ratter goes quiet or a ratter leaves a tracked corporation. 1.0.0 works on its own.',
-                            'new' => true,
                         ],
                         'market-manager' => [
                             'url' => null,
@@ -818,7 +887,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                         <tbody>
                             <tr><td><strong>SeAT Connector</strong><br><small style="color: #8b95a5;">warlof/seat-connector</small></td><td>Links SeAT accounts to Discord / Slack identities and assigns roles.</td><td>HR Manager pushes recruits into Discord roles through squads and reads Discord-role-based activity tiers; the Discord role pickers across the suite read its role list.</td></tr>
                             <tr><td><strong>SeAT Fitting</strong><br><small style="color: #8b95a5;">eveseat/fitting</small></td><td>Manages ship fittings and doctrines.</td><td>SeAT Broadcast attaches fitting doctrines to fleet broadcasts.</td></tr>
-                            <tr><td><strong>seat-prices</strong><br><small style="color: #8b95a5;">pricing providers</small></td><td>Community price-source plugins for SeAT.</td><td>Manager Core can chain a seat-prices provider into its pricing as an optional source.</td></tr>
+                            <tr><td><strong>seat-prices</strong><br><small style="color: #8b95a5;">pricing providers</small></td><td>Community price-source plugins for SeAT.</td><td>Manager Core can price a plugin through the providers set up there, one for sell prices and one for buy prices, picked on Pricing Preferences.</td></tr>
                         </tbody>
                     </table>
                     <div class="info-box">
@@ -904,7 +973,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     {!! trans('manager-core::help.custom_markets_consume_edge_cases') !!}
 
                     <h5 style="margin-top:18px;">{{ trans('manager-core::help.pricing_provider_override_title') }}</h5>
-                    {!! trans('manager-core::help.pricing_provider_override_html') !!}
+                    {!! trans('manager-core::help.pricing_provider_override_html', ['new' => $newBadge]) !!}
                 </div>
             </div>
 
@@ -957,12 +1026,13 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                         <li>{{ trans('manager-core::help.plugin_blueprint') }}</li>
                         <li>{{ trans('manager-core::help.plugin_hr') }}</li>
                         <li>{{ trans('manager-core::help.plugin_buyback') }}</li>
+                        <li>{{ trans('manager-core::help.plugin_ratting') }}</li>
                     </ul>
 
                     <h4>{{ trans('manager-core::help.compatible_plugins_title') }}</h4>
                     <p>{!! trans('manager-core::help.compatible_plugins_desc') !!}</p>
 
-                    <h4>{{ trans('manager-core::help.handshake_title') }} {!! $newBadge !!}</h4>
+                    <h4>{{ trans('manager-core::help.handshake_title') }}</h4>
                     <p>{!! trans('manager-core::help.handshake_intro') !!}</p>
                     <pre><code>{{ trans('manager-core::help.handshake_code') }}</code></pre>
                     <p>{!! trans('manager-core::help.handshake_details') !!}</p>
@@ -1070,7 +1140,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
 
                     <h4>{{ trans('manager-core::help.topics_registry_title') }}</h4>
                     <p>{!! trans('manager-core::help.topics_registry_intro') !!}</p>
-                    {!! trans('manager-core::help.topics_registry_list') !!}
+                    {!! trans('manager-core::help.topics_registry_list', ['new' => $newBadge]) !!}
                     <div class="info-box">
                         <i class="fas fa-info-circle"></i>
                         <div><strong>Note:</strong> {!! trans('manager-core::help.topics_registry_note') !!}</div>
@@ -1183,7 +1253,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                     @endcan
 
                     <h4>{{ trans('manager-core::help.watchdog_checks_title') }}</h4>
-                    {!! trans('manager-core::help.watchdog_checks_body', ['new' => $newBadge]) !!}
+                    {!! trans('manager-core::help.watchdog_checks_body') !!}
 
                     <h4>{{ trans('manager-core::help.watchdog_dedup_title') }}</h4>
                     <p>{!! trans('manager-core::help.watchdog_dedup_body') !!}</p>
@@ -1419,6 +1489,27 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
             history.replaceState(null, '', '#' + section);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
+
+        $('.help-content').on('click', 'a[data-goto]', function(e) {
+            e.preventDefault();
+            $('.help-nav .nav-link[data-section="' + $(this).data('goto') + '"]').click();
+        });
+
+        // A section is hidden until it is picked, so each yellow box waits
+        // until it can be seen before it pulses.
+        if ('IntersectionObserver' in window) {
+            const pulse = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('eco-pulsing');
+                        pulse.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.5 });
+            document.querySelectorAll('.eco-pulse').forEach(function(el) {
+                pulse.observe(el);
+            });
+        }
 
         // FAQ accordion (canonical pattern: toggles .open on .faq-item parent)
         $('.faq-question').on('click', function() {

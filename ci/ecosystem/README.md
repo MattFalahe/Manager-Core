@@ -56,15 +56,24 @@ A plugin that `plugins.json` does not list names its work branch in its own work
 **SeAT install, once per Manager Core variant.** SeAT on PHP 8.4, MariaDB 10.11 and Redis, set up the way the Docker image boots: require the plugin, publish, cache config and routes, migrate, seed. Then:
 
 - Manager Core's contract: the capabilities and subscriptions the plugin registers match the manifest; every topic it publishes is registered in that Manager Core, for this plugin; every Manager Core capability it calls exists there, or is checked with `hasCapability()` first;
+- every `Topics::publish()` carries the fields that Manager Core requires for its topic, since Topics drops an event that lacks one. The topic and the payload are followed through the file's own helper methods to where a caller names them. A payload partly built where the check cannot see fails only on what it can see, and a topic built at run time is noted;
 - every route other plugins link to is registered, every `asset()` path exists after `vendor:publish`, and every scheduled command exists and is seeded;
 - the migrations the push adds run a second time on the migrated database without failing or changing the schema, as on an install that stopped part way;
 - seeding a second time, as every restart does, adds no rows.
 
 The variants come from the manifest: no Manager Core, its minimum tag and `dev` for a plugin that works with it, the minimum and `dev` for one that needs it, and no Manager Core and `dev` for one with no link to it, so it is still proven to install beside it.
 
+**Existing install, with the SDE.** The server most operators run: the plugin's last release installed and seeded, the SDE loaded with `eve:update:sde`, then updated to the pushed commit the way a container restart updates it (publish, migrate, seed), and seeded once more. The SDE is cached per SDE version and table list, so Fuzzwork is asked once, not on every push. Manager Core is `dev`, or absent for a plugin with no link to it. Then:
+
+- every SDE table the code reads, through the query builder, a model's `$table`, raw SQL or SeAT's SDE models, is one this install has or one the plugin creates; one read only after `hasTable()` is noted. Every `table.column` it names on an SDE table is a column that table has;
+- the updated install has the same tables, columns and indexes as a fresh install of the commit, made beside it in a second database;
+- no schedule of the plugin's survives the update when a fresh install does not have it, and none names a command the commit no longer has.
+
+A plugin with no release yet starts at the pushed commit and gets the SDE checks only.
+
 **Links to other plugins.** The manifest is checked against every other plugin's manifest on its work branch: a subscription to a topic nobody publishes, a call to a capability its plugin does not provide, a link to a route nobody serves.
 
-**Nightly.** `ecosystem-nightly.yml` runs all of it for every plugin in `plugins.json`, on its default branch and its work branch, against Manager Core `dev`. A change in one plugin that breaks another shows the next morning, and so does a release that has fallen out of step with the rest, as something for its next release. A default branch whose release came before these checks has no `ecosystem.json` and is skipped until the release that brings one.
+**Weekly.** `ecosystem-weekly.yml` runs all of it for every plugin in `plugins.json`, on its default branch and its work branch, against Manager Core `dev`, on Wednesdays at 06:00 UTC. A change in one plugin that breaks another shows within the week, and so does a release that has fallen out of step with the rest, as something for its next release. A Manager Core tag runs it as well, with the checks from that tag, once Packagist lists the tag. A default branch whose release came before these checks has no `ecosystem.json` and is skipped until the release that brings one. Run it by hand with a `kit-ref` to try a change to these checks on every plugin before it reaches `dev`.
 
 ## The manifest
 
@@ -118,9 +127,16 @@ php ci/ecosystem/check.php classes ../Buyback-Manager --autoload=<seat>/vendor/a
 php ci/ecosystem/check.php runtime ../Buyback-Manager --seat=<seat> --mc=dev
 ```
 
+Once `eve:update:sde` has run on that install, and with a fresh install of the same commit in a second database:
+
+```
+php ci/ecosystem/check.php sde ../Buyback-Manager --seat=<seat>
+php ci/ecosystem/check.php upgrade ../Buyback-Manager --seat=<seat> --fresh=<database>
+```
+
 ## Not covered yet
 
-- The SDE. Migrations run on an empty database, as on a fresh Docker boot where they run before `eve:update:sde`, and so do the seeders, which read no SDE table today.
-- An upgrade from the last tag to the branch. A fresh install is checked, not the step an existing install takes.
-- The fields a topic requires, which depend on payloads built at run time.
+- A topic or payload only another class builds: `Topics::publish()` reached through a public method other classes call, or an event sent straight to the event bus under a name built at run time. These show as notes.
+- Bare column names on an SDE table, as in `->where('groupID', ...)`. Only `table.column` is checked.
+- Rows the seeders write, other than schedules, after an update.
 - Each Help page's list of plugins against how the plugin detects them.

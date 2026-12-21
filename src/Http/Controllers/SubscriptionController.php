@@ -65,6 +65,11 @@ class SubscriptionController extends Controller
      */
     protected function subscriptionRows(array $markets): \Illuminate\Support\Collection
     {
+        // Looked up once per provider: naming a SeAT choice reads seat-prices' table.
+        $labels = [];
+        $label = function (string $provider) use (&$labels) {
+            return $labels[$provider] ??= PricingService::providerLabel($provider);
+        };
         $ownProvider = fn (string $market) => strtolower((string) ($markets[$market]['provider'] ?? 'fuzzwork')) ?: 'fuzzwork';
 
         $ownFetched = MarketPrice::query()
@@ -78,7 +83,7 @@ class SubscriptionController extends Controller
             'plugin_name' => (string) $sub->plugin_name,
             'market' => (string) $sub->market,
             'provider' => '',
-            'provider_label' => PricingService::PROVIDER_LABELS[$ownProvider((string) $sub->market)] ?? ucfirst($ownProvider((string) $sub->market)),
+            'provider_label' => $label($ownProvider((string) $sub->market)),
             'type_id' => (int) $sub->type_id,
             'type_name' => $sub->type->typeName ?? null,
             'priority' => (int) $sub->priority,
@@ -104,7 +109,7 @@ class SubscriptionController extends Controller
                 'plugin_name' => (string) $sub->plugin_name,
                 'market' => (string) $sub->market,
                 'provider' => (string) $sub->provider,
-                'provider_label' => PricingService::PROVIDER_LABELS[$sub->provider] ?? ucfirst((string) $sub->provider),
+                'provider_label' => $label((string) $sub->provider),
                 'type_id' => (int) $sub->type_id,
                 'type_name' => $names[$sub->type_id] ?? null,
                 'priority' => (int) $sub->priority,

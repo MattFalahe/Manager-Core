@@ -269,7 +269,7 @@
                 { f:'mc', t:'sm', mc:true, k:'data', l:'two of its three ESI detection paths: the ~2 minute Manager Core fast-poll, which rides on MC\'s shared director key pool, and MC\'s sweep of SeAT\'s notifications every minute. Without them, structure attack / reinforcement-timer / fuel alerts fall back to the native ~15-20 minute sweep, so the most time-critical notifications often arrive too late to act on' },
                 { f:'mc', t:'mm', mc:true, k:'data', l:'centralised ore pricing (falls back to local price sources)' },
                 { f:'mc', t:'bb', mc:true, k:'data', l:'Manager Core pricing for appraisals (falls back to its own chain)' },
-                { f:'price', t:'mc', mc:false, k:'data', l:'the optional seat-prices source in the pricing chain (Mining and Buyback price through it)' },
+                { f:'price', t:'mc', mc:false, k:'data', l:'the price providers set up in seat-prices, for a plugin set to read them on Pricing Preferences' },
                 { f:'fit', t:'pings', mc:false, k:'data', l:'attaching fitting doctrines to broadcasts' },
                 { f:'pings', t:'mm', mc:false, k:'pick', l:'the curated Broadcast role list in its Discord role picker' },
                 { f:'pings', t:'sm', mc:false, k:'pick', l:'the curated Broadcast role list in its Discord role picker' },

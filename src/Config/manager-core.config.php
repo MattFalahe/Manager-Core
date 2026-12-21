@@ -21,8 +21,9 @@ return [
         // is still operator-configurable, just no longer a "default
         // provider" selector).
 
-        // SeAT Price Provider to use (when provider is 'seat')
-        // Leave empty to use SeAT's default, or specify a provider name (e.g., 'fuzzwork', etc.)
+        // The seat-prices providers Test Appraisal, Diagnostics and a market
+        // set to SeAT use while none is picked in Settings, by their IDs:
+        // '9+8' takes sell prices from 9 and buy prices from 8, '9' uses 9 for both.
         'seat_provider' => env('MANAGER_CORE_SEAT_PRICE_PROVIDER', ''),
 
         // Janice config (https://janice.e-351.com)

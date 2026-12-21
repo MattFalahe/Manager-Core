@@ -11,6 +11,8 @@ use ManagerCore\Models\Market;
 use ManagerCore\Models\PluginRegistry;
 use ManagerCore\Models\PricingPreference;
 use ManagerCore\Models\VariantSubscription;
+use ManagerCore\Services\PriceProviders\SeatPriceChoice;
+use ManagerCore\Services\PriceProviders\SeatPriceInstances;
 use ManagerCore\Services\PricingService;
 
 /**
@@ -67,7 +69,8 @@ class PricingPreferencesController extends Controller
         try {
             foreach ($pricing->listMarkets(false) as $key => $listed) {
                 foreach (PricingPreference::VALID_PROVIDER_OVERRIDES as $provider) {
-                    $placeReasons[$key][$provider] = $listed['providers'][$provider]['place_reason'] ?? null;
+                    // SeAT is picked with its own providers, which carry their own market.
+                    $placeReasons[$key][$provider] = $provider === 'seat' ? null : ($listed['providers'][$provider]['place_reason'] ?? null);
                 }
             }
             $overrides = collect($pricing->overrideHealth($preferences))->keyBy('plugin')->all();
@@ -118,6 +121,8 @@ class PricingPreferencesController extends Controller
             'placeReasons'  => $placeReasons,
             'overrides'     => $overrides,
             'pluginReads'   => $pluginReads,
+            'seatInstalled' => SeatPriceInstances::installed(),
+            'seatProviders' => SeatPriceInstances::all(),
         ]);
     }
 
@@ -154,7 +159,7 @@ class PricingPreferencesController extends Controller
 
             $reads[(string) $row->plugin_name][] = [
                 'market_name' => (string) ($markets[$row->market]['name'] ?? $row->market),
-                'provider_label' => PricingService::PROVIDER_LABELS[$row->provider] ?? ucfirst((string) $row->provider),
+                'provider_label' => PricingService::providerLabel((string) $row->provider),
                 'items' => (int) $row->items,
             ];
         }
@@ -179,6 +184,8 @@ class PricingPreferencesController extends Controller
             // string = no override (use market provider). Otherwise must
             // be one of the 5 valid provider keys.
             'provider_override'  => 'nullable|string|in:' . implode(',', PricingPreference::VALID_PROVIDER_OVERRIDES),
+            'seat_sell'          => 'nullable|integer|min:1',
+            'seat_buy'           => 'nullable|integer|min:1',
         ]);
 
         if ($validator->fails()) {
@@ -211,13 +218,28 @@ class PricingPreferencesController extends Controller
             $newProviderOverride = null;
         }
 
+        if ($newProviderOverride === 'seat') {
+            $choice = SeatPriceChoice::of((int) $request->input('seat_sell'), (int) $request->input('seat_buy'));
+            $problem = match (true) {
+                $choice === null => 'Pick the SeAT price provider its sell prices come from.',
+                !$choice->fits() => 'Those two SeAT price providers have numbers too long to keep together.',
+                default => ($why = SeatPriceInstances::problemWith($choice)) !== null ? ucfirst($why) . '.' : null,
+            };
+            if ($problem !== null) {
+                return redirect()->route('manager-core.pricing-preferences.index')
+                    ->with('error', "Nothing was saved for {$pref->plugin_key}. {$problem}");
+            }
+
+            $newProviderOverride = $choice->key();
+        }
+
         // Fuzzwork and Janice would answer for a place they don't price with
         // Jita 4-4's prices, and the plugin would take them for the market's.
         $pricing = app(PricingService::class);
         if ($newProviderOverride !== null) {
             $placeReason = $pricing->variantPlaceReason($newProviderOverride, $market);
             if ($placeReason !== null) {
-                $label = PricingService::PROVIDER_LABELS[$newProviderOverride] ?? ucfirst($newProviderOverride);
+                $label = PricingService::providerLabel($newProviderOverride);
                 $marketName = $effectiveMarkets[$market]['name'] ?? $market;
 
                 return redirect()->route('manager-core.pricing-preferences.index')

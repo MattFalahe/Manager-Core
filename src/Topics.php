@@ -318,6 +318,15 @@ class Topics
                 'idempotency_template' => 'alert.fuel_recovered:{structure_id}',
                 'description' => 'Upwell structure fuel was refilled past the critical threshold.',
             ],
+            // A structure changed hands, ours to theirs or theirs to ours.
+            // Every director of both corporations gets a copy of EVE's
+            // notification, so the key is the structure and the moment.
+            'structure.alert.transferred' => [
+                'publisher' => 'structure-manager',
+                'required' => ['structure_id', 'transferred_at'],
+                'idempotency_template' => 'alert.transferred:{structure_id}:{transferred_at}',
+                'description' => 'Upwell structure was transferred to another corporation (old and new owner, and when).',
+            ],
 
             // 2026-05-12: tactical-planning event types for the Discord Pings
             // calendar integration. Pings subscribes to these to populate its
@@ -683,7 +692,8 @@ class Topics
             //   old_price_type        — previous sell/buy/avg (null on first save)
             //   new_price_type        — current sell/buy/avg
             //   old_provider_override — previous per-plugin provider override (Option B); null = was using market provider
-            //   new_provider_override — current per-plugin provider override; null = using market provider
+            //   new_provider_override — current per-plugin provider override; null = using market provider.
+            //                           SeAT's price providers read as 'seat:9+8', the sell and the buy one
             //   admin_overridden      — bool (true after a manual save; false after Reset)
             //   action                — 'update' | 'reset' so handlers can distinguish
             //
