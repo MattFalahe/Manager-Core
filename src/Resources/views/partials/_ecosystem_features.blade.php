@@ -39,6 +39,7 @@
             'title' => 'Alerts within minutes',
             'text' => 'Every 2 minutes Manager Core reads in-game notifications from the next directors in its ESI Key Pool, and each new one goes straight to the plugins that asked for it: Structure Manager for attacks, reinforcement timers and sovereignty, Mining Manager for moon extractions, HR Manager for accepted applications and members leaving.',
             'here' => $efEsiHere,
+            'tag' => 'Used by',
             'needs' => $efEsiKnown,
             'until' => 'Until then nothing here asks for the notifications, and the key pool has no one to hand them to.',
         ],
@@ -47,6 +48,7 @@
             'title' => 'One price for the whole suite',
             'text' => 'Manager Core\'s markets price ' . (count($efPricingText) < 2 ? implode('', $efPricingText) : implode(', ', array_slice($efPricingText, 0, -1)) . ' and ' . end($efPricingText)) . ', so every plugin values an item the same way and the prices are fetched once.',
             'here' => $efPricingHere,
+            'tag' => 'Used by',
             'needs' => $efPricingKnown,
             'until' => 'Until then the prices serve Manager Core\'s own appraisals.',
         ],
@@ -55,13 +57,14 @@
             'title' => 'SeAT\'s own price providers',
             'text' => 'A plugin can read the price providers set up in seat-prices, the ones other SeAT plugins use: one for its sell prices and one for its buy prices, picked on Pricing Preferences. Manager Core keeps the prices and refreshes them with the rest.',
             'here' => \ManagerCore\Services\PriceProviders\SeatPriceInstances::installed() ? ['seat-prices'] : [],
+            'tag' => 'With',
             'needs' => ['seat-prices'],
             'until' => 'Without it, Manager Core\'s other providers price everything.',
         ],
     ];
 @endphp
 <h4 class="eco-heading"><i class="fas fa-project-diagram"></i> With other plugins {!! $newBadge !!}</h4>
-<p>These come alive with another plugin. <a href="#ecosystem" data-goto="ecosystem">Plugins &amp; Ecosystem</a> says what each one gets from Manager Core and whether this server has it.</p>
+<p>Manager Core provides these for the other plugins. Each comes alive once a plugin that uses it is installed, and its box names the ones this server has. <a href="#ecosystem" data-goto="ecosystem">Plugins &amp; Ecosystem</a> says what each plugin gets from Manager Core.</p>
 <div class="feature-grid">
     <div class="feature-item eco-box eco-hub {{ $efFamily ? 'eco-on' : 'eco-yellow eco-pulse' }}">
         @if(!$efFamily)
@@ -85,7 +88,7 @@
             <h5>{{ $box['title'] }}</h5>
             <p>{{ $box['text'] }}</p>
             @if($box['here'])
-                <span class="badge badge-success eco-tag">With {{ $efJoin($box['here'], 'and') }}</span>
+                <span class="badge badge-success eco-tag">{{ $box['tag'] }} {{ $efJoin($box['here'], 'and') }}</span>
             @else
                 <p class="eco-note">Needs {{ $efJoin($box['needs'], 'or') }}. {{ $box['until'] }}</p>
             @endif

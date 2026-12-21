@@ -811,7 +811,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                         'corp-wallet-manager' => [
                             'url' => 'https://github.com/MattFalahe/Corp-Wallet-Manager',
                             'text' => 'Corporation wallet analytics and predictions.',
-                            'here' => 'Shares member contribution, ratting and tax figures with the other plugins through the Plugin Bridge, and publishes wallet and member events. Its next release reads Ratting Manager\'s figures for its member and director pages.',
+                            'here' => 'Shares member contribution, ratting and tax figures with the other plugins through the Plugin Bridge, and publishes wallet and member events. From 3.0.3 it reads Ratting Manager\'s figures for its member and director pages.',
                         ],
                         'seat-discord-pings' => [
                             'url' => 'https://github.com/MattFalahe/SeAT-Discord-Pings',
@@ -826,7 +826,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                         'hr-manager' => [
                             'url' => 'https://github.com/MattFalahe/HR-Manager',
                             'text' => 'Recruitment funnel and member assessment.',
-                            'here' => 'The biggest user: mining, wallet, blueprint, structure and broadcast events, and Corp Wallet, Blueprint and Structure Manager figures through the Plugin Bridge, all go into its picture of each member. Its next release adds Ratting Manager\'s events and figures.',
+                            'here' => 'The biggest user: mining, wallet, blueprint, structure and broadcast events, and Corp Wallet, Blueprint and Structure Manager figures through the Plugin Bridge, all go into its picture of each member. From 1.0.2 Ratting Manager\'s events and figures go in too.',
                         ],
                         'buyback-manager' => [
                             'url' => 'https://github.com/MattFalahe/Buyback-Manager',
@@ -1033,6 +1033,7 @@ docker compose -f docker-compose.yml -f docker-compose.mariadb.yml -f docker-com
                         <li>{{ trans('manager-core::help.plugin_blueprint') }}</li>
                         <li>{{ trans('manager-core::help.plugin_hr') }}</li>
                         <li>{{ trans('manager-core::help.plugin_buyback') }}</li>
+                        <li>{{ trans('manager-core::help.plugin_ratting') }}</li>
                     </ul>
 
                     <h4>{{ trans('manager-core::help.compatible_plugins_title') }}</h4>

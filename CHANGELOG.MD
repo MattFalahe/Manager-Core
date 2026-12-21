@@ -6,7 +6,7 @@ All notable changes to Manager Core are documented here. Format follows [Keep a 
 
 ## [1.2.2] - The Ecosystem Era: Changing Hands
 
-*21 December 2026.* Manager Core lists the event Structure Manager sends when a structure changes hands, a plugin can read SeAT's own price providers, and Help shows which of its features come alive with another plugin.
+*21 December 2026.* Manager Core lists the event Structure Manager sends when a structure changes hands, a plugin can read SeAT's own price providers, and Help shows what Manager Core provides for the other plugins.
 
 **Backwards compatible.** No migration, no config change, and nothing a plugin does today changes. SeAT's price providers stay unused until you pick one. Structure Manager 2.0.5 names 1.2.2 as the oldest Manager Core it works with, so update Manager Core first. On 1.2.1 its transfer events still reach their subscribers, but the Topic Matrix doesn't list them and the Watchdog's `plugin_needs_newer_core` reports Structure Manager.
 
@@ -24,7 +24,8 @@ All notable changes to Manager Core are documented here. Format follows [Keep a 
 
 ### 📖 Help
 
-- **Key Features shows what works with other plugins**, each in a box of its own, as the other plugins in the suite do. The Manager Core box names the plugins of the family this server has. Alerts within minutes lists the plugins registered for the ESI Key Pool's notifications, and One price for the whole suite lists those that price through Manager Core's markets. A box turns yellow while none of its plugins is installed. Manager Core needs none of them, so no box is ever red.
+- **Key Features shows what Manager Core provides for the other plugins**, each in a box of its own under With other plugins. The Manager Core box names the plugins of the family this server has. Alerts within minutes names the plugins here that registered for the ESI Key Pool's notifications, One price for the whole suite those that price through Manager Core's markets, and SeAT's own price providers whether `seat-prices` is installed. A box turns yellow while none of its plugins is installed. Manager Core needs none of them, so no box is ever red.
+- **Help and the README catch up with Ratting Manager.** HR Manager reads its events and figures from 1.0.2 and Corp Wallet Manager reads its figures from 3.0.3, where both still said "next release", and Help's Plugin Bridge section lists Ratting Manager with the other plugins. Key Features calls Test Appraisal by its name.
 - **Help and the README say how to support my work.** I'm an EVE Online Partner, and Help's Overview and the README have my creator code for the EVE Online store.
 
 ### 🧪 Ecosystem checks
